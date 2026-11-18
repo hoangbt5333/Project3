@@ -102,6 +102,7 @@ class KioskCameraFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var mMultiCameraClient: MultiCameraClient? = null
+    private var isRequestingUsbPermission = false
 
     // Panel A (Camera 1 / IR Anti-Spoofing)
     private var assignedDeviceA: UsbDevice? = null
@@ -329,9 +330,13 @@ class KioskCameraFragment : Fragment() {
             }
 
             override fun onConnectDev(device: UsbDevice?, ctrlBlock: USBMonitor.UsbControlBlock?) {
+                isRequestingUsbPermission = false
                 if (device != null && ctrlBlock != null) {
                     appendLog("🟢 USB Connected & Permitted: ${device.productName ?: device.deviceName} (${getVidPidString(device)})")
                     onDeviceConnected(device, ctrlBlock)
+                    mainHandler.postDelayed({
+                        checkAndAutoRequestUsbPermissions()
+                    }, 300L)
                 }
             }
 
@@ -343,6 +348,7 @@ class KioskCameraFragment : Fragment() {
             }
 
             override fun onCancelDev(device: UsbDevice?) {
+                isRequestingUsbPermission = false
                 if (device != null) {
                     appendLog("⛔ Quyền USB bị từ chối: ${device.productName ?: device.deviceName}")
                     refreshUsbDevices()
@@ -374,6 +380,7 @@ class KioskCameraFragment : Fragment() {
             resetLivenessStreak()
             livenessCooldownUntilMs = 0L
             consecutiveSpoofFailures = 0
+            disabledAccountCooldownUntil = 0L
             setVerificationState(VerificationState.IDLE)
             isAutoVerificationEnabled = true
             if (mCameraB == null || mCameraB?.isCameraOpened() != true) {
@@ -734,6 +741,42 @@ class KioskCameraFragment : Fragment() {
                 updateDeviceInfoB(null)
             }
         }
+        checkAndAutoRequestUsbPermissions()
+    }
+
+    private fun checkAndAutoRequestUsbPermissions() {
+        if (isRequestingUsbPermission) return
+        val client = mMultiCameraClient ?: return
+        val ctx = context ?: return
+
+        // Đảm bảo assignedDeviceA/B được gán nếu có thiết bị cắm
+        if (assignedDeviceA == null || assignedDeviceB == null) {
+            val connected = UsbDiagnosticHelper.getConnectedUsbDevices(ctx)
+            if (assignedDeviceA == null) {
+                assignedDeviceA = connected.find { it.isIrCamera }?.device
+            }
+            if (assignedDeviceB == null) {
+                assignedDeviceB = connected.find { it.isRgbCamera }?.device
+            }
+        }
+
+        // Ưu tiên xin quyền Camera B (RGB) trước
+        val devB = assignedDeviceB
+        if (devB != null && client.hasPermission(devB) != true) {
+            isRequestingUsbPermission = true
+            appendLog("🔐 [AUTO PERM] Tự động xin quyền USB cho Camera B (${getVidPidString(devB)})...")
+            client.requestPermission(devB)
+            return
+        }
+
+        // Sau đó xin quyền Camera A (IR)
+        val devA = assignedDeviceA
+        if (devA != null && client.hasPermission(devA) != true) {
+            isRequestingUsbPermission = true
+            appendLog("🔐 [AUTO PERM] Tự động xin quyền USB cho Camera A (${getVidPidString(devA)})...")
+            client.requestPermission(devA)
+            return
+        }
     }
 
     private fun updateDeviceInfoA(info: UsbDeviceInfo?) {
@@ -749,7 +792,7 @@ class KioskCameraFragment : Fragment() {
             if (!info.hasPermission) {
                 binding.tvStatusBadgeA.text = "CẦN QUYỀN USB"
                 binding.tvStatusBadgeA.setBackgroundColor(0xFFE65100.toInt())
-                binding.tvOverlayA.text = "Cần cấp quyền"
+                binding.tvOverlayA.text = "Đang xin quyền truy cập USB..."
                 binding.tvOverlayA.visibility = View.VISIBLE
             } else if (mCameraA?.isCameraOpened() != true) {
                 binding.tvStatusBadgeA.text = "SẴN SÀNG"
@@ -776,7 +819,7 @@ class KioskCameraFragment : Fragment() {
             if (!info.hasPermission) {
                 binding.tvStatusBadgeB.text = "CẦN QUYỀN USB"
                 binding.tvStatusBadgeB.setBackgroundColor(0xFFE65100.toInt())
-                binding.tvOverlayB.text = "Bấm '⚙️ Kỹ thuật' để cấp quyền USB Camera"
+                binding.tvOverlayB.text = "Đang xin quyền truy cập USB Camera..."
                 binding.tvOverlayB.visibility = View.VISIBLE
                 setVerificationState(VerificationState.CAMERA_CONNECTING)
             } else if (mCameraB?.isCameraOpened() != true) {
@@ -791,7 +834,15 @@ class KioskCameraFragment : Fragment() {
     }
 
     private fun connectCameraA() {
-        val device = assignedDeviceA
+        var device = assignedDeviceA
+        if (device == null) {
+            val ctx = context ?: return
+            val connectedDevs = UsbDiagnosticHelper.getConnectedUsbDevices(ctx)
+            val irInfo = connectedDevs.find { it.isIrCamera } ?: connectedDevs.firstOrNull { it.isUvcCamera }
+            device = irInfo?.device
+            assignedDeviceA = device
+        }
+
         if (device == null) {
             Toast.makeText(context, "Chưa tìm thấy thiết bị Camera A!", Toast.LENGTH_SHORT).show()
             appendLog("⚠️ Camera A: Không tìm thấy thiết bị USB.")
@@ -801,6 +852,7 @@ class KioskCameraFragment : Fragment() {
         val hasPerm = mMultiCameraClient?.hasPermission(device) == true
         if (!hasPerm) {
             appendLog("🔐 Đang xin quyền USB cho Camera A (${getVidPidString(device)})...")
+            isRequestingUsbPermission = true
             mMultiCameraClient?.requestPermission(device)
             return
         }
@@ -810,7 +862,15 @@ class KioskCameraFragment : Fragment() {
     }
 
     private fun connectCameraB() {
-        val device = assignedDeviceB
+        var device = assignedDeviceB
+        if (device == null) {
+            val ctx = context ?: return
+            val connectedDevs = UsbDiagnosticHelper.getConnectedUsbDevices(ctx)
+            val rgbInfo = connectedDevs.find { it.isRgbCamera } ?: connectedDevs.filter { it.isUvcCamera }.getOrNull(1)
+            device = rgbInfo?.device
+            assignedDeviceB = device
+        }
+
         if (device == null) {
             Toast.makeText(context, "Chưa tìm thấy thiết bị Camera B!", Toast.LENGTH_SHORT).show()
             appendLog("⚠️ Camera B: Không tìm thấy thiết bị USB.")
@@ -820,6 +880,7 @@ class KioskCameraFragment : Fragment() {
         val hasPerm = mMultiCameraClient?.hasPermission(device) == true
         if (!hasPerm) {
             appendLog("🔐 Đang xin quyền USB cho Camera B (${getVidPidString(device)})...")
+            isRequestingUsbPermission = true
             mMultiCameraClient?.requestPermission(device)
             return
         }
@@ -867,6 +928,10 @@ class KioskCameraFragment : Fragment() {
     }
 
     private fun openCameraPanelA(device: UsbDevice, ctrlBlock: USBMonitor.UsbControlBlock) {
+        if (mCameraA?.isCameraOpened() == true) {
+            appendLog("ℹ️ Camera A đã mở luồng streaming, bỏ qua khởi tạo lại.")
+            return
+        }
         closeCameraA()
 
         val ctx = context ?: return
@@ -933,6 +998,10 @@ class KioskCameraFragment : Fragment() {
     }
 
     private fun openCameraPanelB(device: UsbDevice, ctrlBlock: USBMonitor.UsbControlBlock) {
+        if (mCameraB?.isCameraOpened() == true) {
+            appendLog("ℹ️ Camera B đã mở luồng streaming, bỏ qua khởi tạo lại.")
+            return
+        }
         closeCameraB()
 
         val ctx = context ?: return
@@ -1722,11 +1791,11 @@ class KioskCameraFragment : Fragment() {
 
         // Xóa streak và overlay nhận diện
         resetVerificationStreak()
+        resetLivenessStreak()
         binding.faceOverlayB.clear()
 
-        // Dừng luồng Camera B
-        appendLog("⏹️ Dừng luồng Camera B do tài khoản ${account.displayName} (${account.accountId}) bị vô hiệu hóa.")
-        closeCameraB()
+        // Giữ luồng Camera B streaming, chỉ dừng xử lý frame bằng cờ isShowingDisabledAccountDialog
+        appendLog("⚠️ Tạm dừng nhận diện: Tài khoản ${account.displayName} (${account.accountId}) bị vô hiệu hóa.")
 
         try {
             val dialogView = LayoutInflater.from(ctx).inflate(R.layout.dialog_account_disabled, null)
@@ -1758,12 +1827,15 @@ class KioskCameraFragment : Fragment() {
                 isShowingDisabledAccountDialog = false
                 disabledAccountCooldownUntil = System.currentTimeMillis() + 4000L // 4s cooldown để người dùng rời khỏi camera
                 resetVerificationStreak()
+                resetLivenessStreak()
                 binding.faceOverlayB.clear()
                 setVerificationState(VerificationState.IDLE)
                 binding.tvRecognitionResultB.text = "👤 Camera sẵn sàng nhận diện"
                 binding.tvRecognitionResultB.setTextColor(0xFF888888.toInt())
-                appendLog("▶️ Đã xác nhận thông báo tài khoản vô hiệu hóa. Khởi động lại luồng Camera B...")
-                connectCameraB()
+                appendLog("▶️ Đã đóng thông báo tài khoản vô hiệu hóa. Tiếp tục quét.")
+                if (mCameraB == null || mCameraB?.isCameraOpened() != true) {
+                    connectCameraB()
+                }
             }
 
             disabledAccountDialog = dialog
@@ -1771,7 +1843,9 @@ class KioskCameraFragment : Fragment() {
         } catch (e: Exception) {
             appendLog("❌ Lỗi khi hiển thị popup tài khoản bị khóa: ${e.message}")
             isShowingDisabledAccountDialog = false
-            connectCameraB()
+            if (mCameraB == null || mCameraB?.isCameraOpened() != true) {
+                connectCameraB()
+            }
         }
     }
 
@@ -1900,11 +1974,9 @@ class KioskCameraFragment : Fragment() {
     private fun onDeviceDisconnected(device: UsbDevice) {
         if (UsbDiagnosticHelper.isIrCamera(device) || assignedDeviceA?.deviceId == device.deviceId || isSameUsbDevice(assignedDeviceA, device)) {
             closeCameraA()
-            assignedDeviceA = null
         }
         if (UsbDiagnosticHelper.isRgbCamera(device) || assignedDeviceB?.deviceId == device.deviceId || isSameUsbDevice(assignedDeviceB, device)) {
             closeCameraB()
-            assignedDeviceB = null
         }
     }
 
