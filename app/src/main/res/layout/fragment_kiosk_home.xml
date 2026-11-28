@@ -16,9 +16,12 @@
         android:gravity="center_vertical">
 
         <ImageView
+            android:id="@+id/ivHomeEmblem"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:src="@drawable/ic_hust_emblem"
+            android:clickable="true"
+            android:focusable="true"
             android:contentDescription="HUST Emblem" />
 
         <LinearLayout
@@ -57,19 +60,6 @@
             android:textColor="@color/status_info"
             android:textSize="11sp"
             android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnHomeAdminAccess"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginStart="10dp"
-            android:backgroundTint="#40FFFFFF"
-            android:textColor="@color/hust_gold"
-            android:text="🛡️ Admin"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:paddingHorizontal="10dp" />
     </LinearLayout>
 
     <!-- Sub-header Banner (Warm Golden Pattern Accent like HUST Portal) -->
@@ -192,21 +182,11 @@
                     android:id="@+id/tvHomeSystemStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Camera &amp; ML Kit Sẵn Sàng"
+                    android:text="@string/kiosk_system_ready"
                     android:textColor="@color/status_success"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
-            <Button
-                android:id="@+id/btnHomeAdminPortal"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginTop="14dp"
-                android:text="🛡️ Đăng nhập Quản trị viên (Admin Portal)"
-                android:textColor="@color/text_muted"
-                android:textSize="12sp" />
 
         </LinearLayout>
 
@@ -223,7 +203,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="© 2026 Đại học Bách Khoa Hà Nội • Bùi Trung Hoàng 20235333"
+            android:text="© 2026 Đại học Bách Khoa Hà Nội • Hệ thống Smart Kiosk Tự Phục Vụ"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
     </LinearLayout>
