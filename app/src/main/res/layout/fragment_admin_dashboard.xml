@@ -188,7 +188,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="trong registered_faces.json"
+                        android:text="Đã đăng ký sinh trắc học"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -221,9 +221,10 @@
                         android:paddingTop="4dp" />
 
                     <TextView
+                        android:id="@+id/tvStatRolesBreakdown"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="12 SV, 1 Admin, 1 Tech"
+                        android:text="Sinh viên • Quản trị • Kỹ thuật"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -258,7 +259,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Trạng thái DISABLED"
+                        android:text="Đang tạm dừng truy cập"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -390,7 +391,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="(Nhấn vào trạng thái để Chuyển đổi ACTIVE / DISABLED)"
+                    android:text="Chạm vào trạng thái để khóa hoặc mở khóa tài khoản"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

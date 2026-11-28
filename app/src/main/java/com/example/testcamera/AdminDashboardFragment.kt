@@ -74,18 +74,32 @@ class AdminDashboardFragment : Fragment() {
         // Quick Action 1: Open Dual Camera Technical Diagnostics
         view.findViewById<View>(R.id.btnOpenTechDiagnostics)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
-            val cameraFragment = KioskCameraFragment.newInstance(openInTechMode = true)
+            val cameraFragment = KioskCameraFragment.newInstance(
+                openInTechMode = true,
+                uiMode = KioskCameraFragment.CameraUiMode.TECH_DIAGNOSTICS
+            )
             (activity as? MainActivity)?.navigateToFragment(cameraFragment, addToBackStack = true)
         }
 
-        // Quick Action 2: Open Face Registration Mode
+        // Quick Action 2: Open Dedicated Face Registration Mode
         view.findViewById<View>(R.id.btnOpenRegisterFace)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
-            val cameraFragment = KioskCameraFragment.newInstance(openInTechMode = true)
+            val cameraFragment = KioskCameraFragment.newInstance(
+                openInTechMode = false,
+                uiMode = KioskCameraFragment.CameraUiMode.ENROLLMENT
+            )
             (activity as? MainActivity)?.navigateToFragment(cameraFragment, addToBackStack = true)
         }
 
-        // Session timeout listener
+        // Session timeout & countdown listeners
+        val tvSessionTimer = view.findViewById<TextView>(R.id.tvAdminSessionTimer)
+        KioskSessionManager.setOnCountdownTickListener { seconds ->
+            activity?.runOnUiThread {
+                if (isAdded) {
+                    tvSessionTimer?.text = "Phiên hoạt động: ${seconds}s"
+                }
+            }
+        }
         KioskSessionManager.setOnSessionEndedListener {
             activity?.runOnUiThread {
                 (activity as? MainActivity)?.navigateToHome()
@@ -93,6 +107,32 @@ class AdminDashboardFragment : Fragment() {
         }
 
         refreshDashboard(view)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val currentView = view ?: return
+        if (KioskSessionManager.isSessionActive && KioskSessionManager.hasTechAccess()) {
+            KioskSessionManager.setOnSessionEndedListener {
+                activity?.runOnUiThread {
+                    (activity as? MainActivity)?.navigateToHome()
+                }
+            }
+            val tvSessionTimer = currentView.findViewById<TextView>(R.id.tvAdminSessionTimer)
+            KioskSessionManager.setOnCountdownTickListener { seconds ->
+                activity?.runOnUiThread {
+                    if (isAdded) {
+                        tvSessionTimer?.text = "Phiên hoạt động: ${seconds}s"
+                    }
+                }
+            }
+            refreshDashboard(currentView)
+        }
+    }
+
+    override fun onDestroyView() {
+        KioskSessionManager.setOnCountdownTickListener(null)
+        super.onDestroyView()
     }
 
     private fun refreshDashboard(rootView: View) {
@@ -103,9 +143,13 @@ class AdminDashboardFragment : Fragment() {
         val registeredFaceCount = UserFaceRepository.getUserCount(ctx)
         val allAccounts = AccountRepository.getAllAccounts()
         val disabledCount = allAccounts.count { !it.isActive() }
+        val studentCount = allAccounts.count { it.role == UserRole.STUDENT }
+        val adminCount = allAccounts.count { it.role == UserRole.ADMIN }
+        val techCount = allAccounts.count { it.role == UserRole.TECHNICIAN }
 
         rootView.findViewById<TextView>(R.id.tvStatRegisteredFaces)?.text = registeredFaceCount.toString()
         rootView.findViewById<TextView>(R.id.tvStatTotalAccounts)?.text = allAccounts.size.toString()
+        rootView.findViewById<TextView>(R.id.tvStatRolesBreakdown)?.text = "$studentCount SV • $adminCount Admin • $techCount Tech"
         rootView.findViewById<TextView>(R.id.tvStatDisabledAccounts)?.text = disabledCount.toString()
 
         // 2. Render accounts list
