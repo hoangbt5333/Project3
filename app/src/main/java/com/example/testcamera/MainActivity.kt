@@ -10,16 +10,24 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
+import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.util.UsbDiagnosticHelper
 
 class MainActivity : AppCompatActivity() {
+
+    private var sessionExpiryWarningDialog: AlertDialog? = null
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -46,10 +54,9 @@ class MainActivity : AppCompatActivity() {
                 UsbDiagnosticHelper.ACTION_USB_PERMISSION -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     if (granted && device != null) {
-                        Toast.makeText(this@MainActivity, "Đã cấp quyền USB cho ${device.productName ?: device.deviceName}", Toast.LENGTH_SHORT).show()
                         fragment?.onUsbPermissionGranted(device)
                     } else if (device != null) {
-                        Toast.makeText(this@MainActivity, "Từ chối cấp quyền USB cho ${device.productName ?: device.deviceName}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Cần cấp quyền kết nối thiết bị camera Kiosk để tiếp tục.", Toast.LENGTH_SHORT).show()
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
@@ -66,12 +73,72 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
+        enableImmersiveKioskMode()
 
         checkAndRequestPermissions()
         registerUsbReceiver()
 
+        KioskSessionManager.setOnExpiryWarningListener {
+            runOnUiThread {
+                showSessionExpiryWarningDialog()
+            }
+        }
+
         if (savedInstanceState == null) {
             navigateToHome()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            enableImmersiveKioskMode()
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN &&
+            KioskSessionManager.isSessionActive &&
+            sessionExpiryWarningDialog?.isShowing != true
+        ) {
+            KioskSessionManager.touchInactivity()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun enableImmersiveKioskMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun showSessionExpiryWarningDialog() {
+        if (isFinishing || isDestroyed || !KioskSessionManager.isSessionActive) return
+        if (sessionExpiryWarningDialog?.isShowing == true) return
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Phiên làm việc sắp kết thúc")
+            .setMessage("Phiên làm việc sẽ tự động kết thúc sau ${KioskSessionManager.EXPIRY_WARNING_THRESHOLD_SECONDS} giây do không có thao tác. Bạn có muốn tiếp tục không?")
+            .setCancelable(false)
+            .setPositiveButton("Tiếp tục phiên") { _, _ ->
+                KioskSessionManager.touchInactivity()
+            }
+            .setNegativeButton("Kết thúc ngay") { _, _ ->
+                KioskSessionManager.endSession()
+                navigateToHome()
+            }
+            .create()
+        sessionExpiryWarningDialog = dialog
+        dialog.show()
+    }
+
+    private fun dismissSessionExpiryWarningDialog() {
+        try {
+            sessionExpiryWarningDialog?.dismiss()
+        } catch (_: Exception) {
+        } finally {
+            sessionExpiryWarningDialog = null
         }
     }
 
@@ -85,6 +152,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun navigateToHome() {
+        dismissSessionExpiryWarningDialog()
         supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
         navigateToFragment(KioskHomeFragment(), addToBackStack = false)
     }
@@ -94,9 +162,6 @@ class MainActivity : AppCompatActivity() {
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             permissionsNeeded.add(Manifest.permission.CAMERA)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            permissionsNeeded.add(Manifest.permission.RECORD_AUDIO)
         }
 
         if (permissionsNeeded.isNotEmpty()) {
@@ -118,6 +183,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        dismissSessionExpiryWarningDialog()
+        KioskSessionManager.setOnExpiryWarningListener(null)
         super.onDestroy()
         try {
             unregisterReceiver(usbReceiver)

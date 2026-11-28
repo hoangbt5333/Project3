@@ -5,7 +5,9 @@ import android.os.Looper
 
 object KioskSessionManager {
 
-    private const val INACTIVITY_TIMEOUT_MS = 90_000L // 90 seconds timeout
+    const val INACTIVITY_TIMEOUT_SECONDS = 90
+    const val EXPIRY_WARNING_THRESHOLD_SECONDS = 15
+    private const val INACTIVITY_TIMEOUT_MS = INACTIVITY_TIMEOUT_SECONDS * 1000L
 
     var currentAccount: UserAccount? = null
         private set
@@ -22,11 +24,34 @@ object KioskSessionManager {
     var isSessionActive: Boolean = false
         private set
 
+    var remainingSeconds: Int = 0
+        private set
+
     private val handler = Handler(Looper.getMainLooper())
     private var onSessionEndedListener: (() -> Unit)? = null
+    private var onCountdownTickListener: ((Int) -> Unit)? = null
+    private var onExpiryWarningListener: (() -> Unit)? = null
+    private var warningDispatchedForCycle = false
 
     private val timeoutRunnable = Runnable {
         endSession()
+    }
+
+    private val countdownRunnable = object : Runnable {
+        override fun run() {
+            if (!isSessionActive) return
+            if (remainingSeconds > 0) {
+                remainingSeconds--
+            }
+            onCountdownTickListener?.invoke(remainingSeconds)
+            if (remainingSeconds == EXPIRY_WARNING_THRESHOLD_SECONDS && !warningDispatchedForCycle) {
+                warningDispatchedForCycle = true
+                onExpiryWarningListener?.invoke()
+            }
+            if (remainingSeconds > 0) {
+                handler.postDelayed(this, 1000L)
+            }
+        }
     }
 
     /**
@@ -58,19 +83,39 @@ object KioskSessionManager {
     fun touchInactivity() {
         if (!isSessionActive) return
         handler.removeCallbacks(timeoutRunnable)
+        handler.removeCallbacks(countdownRunnable)
+        remainingSeconds = INACTIVITY_TIMEOUT_SECONDS
+        warningDispatchedForCycle = false
+        onCountdownTickListener?.invoke(remainingSeconds)
         handler.postDelayed(timeoutRunnable, INACTIVITY_TIMEOUT_MS)
+        handler.postDelayed(countdownRunnable, 1000L)
     }
 
     fun endSession() {
         handler.removeCallbacks(timeoutRunnable)
+        handler.removeCallbacks(countdownRunnable)
         currentAccount = null
         sessionStartTime = 0L
+        remainingSeconds = 0
+        warningDispatchedForCycle = false
         isSessionActive = false
+        onCountdownTickListener?.invoke(0)
         onSessionEndedListener?.invoke()
     }
 
     fun setOnSessionEndedListener(listener: (() -> Unit)?) {
         this.onSessionEndedListener = listener
+    }
+
+    fun setOnCountdownTickListener(listener: ((Int) -> Unit)?) {
+        this.onCountdownTickListener = listener
+        if (isSessionActive) {
+            listener?.invoke(remainingSeconds)
+        }
+    }
+
+    fun setOnExpiryWarningListener(listener: (() -> Unit)?) {
+        this.onExpiryWarningListener = listener
     }
 
     fun getCurrentRole(): UserRole? = currentAccount?.role

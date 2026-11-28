@@ -164,10 +164,11 @@
                     android:paddingEnd="8dp" />
 
                 <TextView
+                    android:id="@+id/tvProfileSessionTimer"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Phiên làm việc tự động kết thúc sau 90 giây không tương tác (Chạm để gia hạn)."
+                    android:text="Phiên làm việc tự động kết thúc sau 90 giây không tương tác."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>

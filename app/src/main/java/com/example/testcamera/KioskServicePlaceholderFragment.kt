@@ -36,15 +36,26 @@ class KioskServicePlaceholderFragment : Fragment() {
 
         val serviceName = arguments?.getString(ARG_SERVICE_NAME) ?: "DỊCH VỤ SINH VIÊN"
         val student = KioskSessionManager.currentStudent
+        if (student == null || !KioskSessionManager.isSessionActive) {
+            KioskSessionManager.endSession()
+            (activity as? MainActivity)?.navigateToHome()
+            return
+        }
 
         view.findViewById<View>(R.id.rootServicePlaceholder)?.setOnTouchListener { _, _ ->
             KioskSessionManager.touchInactivity()
             false
         }
 
-        view.findViewById<TextView>(R.id.tvServiceName).text = "📊 $serviceName"
+        view.findViewById<TextView>(R.id.tvServiceName).text = serviceName
         view.findViewById<TextView>(R.id.tvStudentInfo).text =
-            if (student != null) "Sinh viên: ${student.fullName} (${student.studentId})" else "Sinh viên: Chưa xác thực"
+            "Sinh viên: ${student.fullName} (${student.studentId})"
+
+        KioskSessionManager.setOnSessionEndedListener {
+            activity?.runOnUiThread {
+                (activity as? MainActivity)?.navigateToHome()
+            }
+        }
 
         view.findViewById<Button>(R.id.btnBackToProfile).setOnClickListener {
             KioskSessionManager.touchInactivity()

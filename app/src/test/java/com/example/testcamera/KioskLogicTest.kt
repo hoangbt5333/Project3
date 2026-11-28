@@ -2,11 +2,14 @@ package com.example.testcamera
 
 import com.example.testcamera.data.AccountRepository
 import com.example.testcamera.data.AccountStatus
+import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.data.Student
 import com.example.testcamera.data.StudentRepository
+import com.example.testcamera.data.UserRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,5 +61,40 @@ class KioskLogicTest {
         assertFalse(disabledAccount!!.isActive())
         assertEquals(AccountStatus.DISABLED, disabledAccount.status)
         assertEquals("Bị vô hiệu hóa", disabledAccount.status.description)
+    }
+
+    @Test
+    fun testCameraUiModesEnum() {
+        val modes = KioskCameraFragment.CameraUiMode.values()
+        assertEquals(3, modes.size)
+        assertTrue(modes.contains(KioskCameraFragment.CameraUiMode.STUDENT_VERIFICATION))
+        assertTrue(modes.contains(KioskCameraFragment.CameraUiMode.ENROLLMENT))
+        assertTrue(modes.contains(KioskCameraFragment.CameraUiMode.TECH_DIAGNOSTICS))
+    }
+
+    @Test
+    fun testSessionManagerLifecycleAndRbac() {
+        KioskSessionManager.endSession()
+        assertFalse(KioskSessionManager.isSessionActive)
+        assertEquals(0, KioskSessionManager.remainingSeconds)
+        assertNull(KioskSessionManager.currentAccount)
+
+        val studentAccount = AccountRepository.findAccountById("20231001")!!
+        KioskSessionManager.startSession(studentAccount)
+        assertTrue(KioskSessionManager.isSessionActive)
+        assertEquals(KioskSessionManager.INACTIVITY_TIMEOUT_SECONDS, KioskSessionManager.remainingSeconds)
+        assertEquals(UserRole.STUDENT, KioskSessionManager.getCurrentRole())
+        assertFalse(KioskSessionManager.hasTechAccess())
+
+        val adminAccount = AccountRepository.findAccountById("ADMIN_01")!!
+        KioskSessionManager.startSession(adminAccount)
+        assertTrue(KioskSessionManager.isSessionActive)
+        assertTrue(KioskSessionManager.isAdmin())
+        assertTrue(KioskSessionManager.hasTechAccess())
+
+        KioskSessionManager.endSession()
+        assertFalse(KioskSessionManager.isSessionActive)
+        assertEquals(0, KioskSessionManager.remainingSeconds)
+        assertNull(KioskSessionManager.currentAccount)
     }
 }

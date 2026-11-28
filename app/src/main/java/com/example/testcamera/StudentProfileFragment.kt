@@ -71,12 +71,25 @@ class StudentProfileFragment : Fragment() {
         view.findViewById<Button>(R.id.btnEndSession)?.setOnClickListener(endSessionAction)
         view.findViewById<Button>(R.id.btnEndSessionTop)?.setOnClickListener(endSessionAction)
 
-        // Callback when inactivity timeout triggers
+        // Callback when inactivity timeout ticks or triggers
+        val tvSessionTimer = view.findViewById<TextView>(R.id.tvProfileSessionTimer)
+        KioskSessionManager.setOnCountdownTickListener { seconds ->
+            activity?.runOnUiThread {
+                if (isAdded) {
+                    tvSessionTimer?.text = "Phiên làm việc tự động kết thúc sau ${seconds}s không tương tác (Chạm để gia hạn)."
+                }
+            }
+        }
         KioskSessionManager.setOnSessionEndedListener {
             activity?.runOnUiThread {
                 (activity as? MainActivity)?.navigateToHome()
             }
         }
+    }
+
+    override fun onDestroyView() {
+        KioskSessionManager.setOnCountdownTickListener(null)
+        super.onDestroyView()
     }
 
     private fun openServicePlaceholder(serviceName: String) {

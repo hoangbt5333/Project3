@@ -250,7 +250,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Sinh viên này hiện chưa có dữ liệu điểm học phần trong hệ thống đào tạo.\n(Trường hợp kiểm thử giao diện rỗng theo yêu cầu kỹ thuật)"
+                    android:text="Sinh viên hiện chưa có dữ liệu điểm học phần trong hệ thống đào tạo.\nVui lòng kiểm tra lại sau hoặc liên hệ Phòng Đào tạo."
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textAlignment="center"
@@ -263,7 +263,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="* Dữ liệu điểm học phần trên là dữ liệu giả lập phục vụ thử nghiệm giao diện Smart Kiosk ĐHBK Hà Nội. Không phải văn bản chứng nhận kết quả chính thức."
+            android:text="* Thông tin hiển thị tại Kiosk chỉ phục vụ mục đích tra cứu nhanh cho sinh viên."
             android:textColor="@color/text_muted"
             android:textSize="11sp"
             android:paddingTop="6dp"

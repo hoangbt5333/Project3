@@ -48,7 +48,7 @@ class StudentTranscriptFragment : Fragment() {
 
         val totalCredits = GradeRepository.getTotalCredits(student.studentId)
         view.findViewById<TextView>(R.id.tvTranscriptCreditsSummary)?.text =
-            "Tích lũy: $totalCredits TC (Minh họa)"
+            "Tích lũy: $totalCredits TC"
 
         // 4. Khởi tạo RecyclerView & Adapter
         val rvTranscript = view.findViewById<RecyclerView>(R.id.rvTranscriptList)
