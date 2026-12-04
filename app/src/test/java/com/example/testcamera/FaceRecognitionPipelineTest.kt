@@ -211,4 +211,44 @@ class FaceRecognitionPipelineTest {
         assertTrue("Averaged vector must correlate > 0.98 with sample 2: $sim2", sim2 > 0.98f)
         assertTrue("Averaged vector must correlate > 0.98 with sample 3: $sim3", sim3 > 0.98f)
     }
+
+    @Test
+    fun testSingleUserRejectsBorderlineUnregisteredFace() {
+        UserFaceRepository.clearUsersForTesting()
+
+        val embA = generateSimulatedFaceEmbedding(1001L)
+        val embOther = generateSimulatedFaceEmbedding(2002L)
+        UserFaceRepository.addUserForTesting(UserFaceModel("20231001", "Sinh viên A", embA))
+
+        // Construct an unregistered embedding with ~0.73 cosine similarity to embA
+        // (sim >= 0.70 default threshold, yet below single-user effective threshold 0.78)
+        val orthogonal = FloatArray(192) { i ->
+            val dot = UserFaceRepository.calculateCosineSimilarity(embOther, embA)
+            embOther[i] - dot * embA[i]
+        }
+        l2Normalize(orthogonal)
+
+        val targetSim = 0.73f
+        val orthoWeight = sqrt((1f - targetSim * targetSim).toDouble()).toFloat()
+        val borderlineStranger = FloatArray(192) { i -> targetSim * embA[i] + orthoWeight * orthogonal[i] }
+        l2Normalize(borderlineStranger)
+
+        val simStranger = UserFaceRepository.calculateCosineSimilarity(borderlineStranger, embA)
+        assertEquals(targetSim, simStranger, 0.01f)
+
+        val falseMatch = UserFaceRepository.findBestMatch(borderlineStranger)
+        assertNull("Single-user DB must reject borderline unregistered face ($simStranger)", falseMatch)
+
+        // Genuine user A with ~0.90 similarity must still be accepted
+        val genuineSim = 0.90f
+        val genuineWeight = sqrt((1f - genuineSim * genuineSim).toDouble()).toFloat()
+        val liveGenuineA = FloatArray(192) { i -> genuineSim * embA[i] + genuineWeight * orthogonal[i] }
+        l2Normalize(liveGenuineA)
+
+        val validMatch = UserFaceRepository.findBestMatch(liveGenuineA)
+        assertNotNull("Single-user DB must accept genuine enrolled user", validMatch)
+        assertEquals("20231001", validMatch?.user?.studentId)
+
+        UserFaceRepository.clearUsersForTesting()
+    }
 }

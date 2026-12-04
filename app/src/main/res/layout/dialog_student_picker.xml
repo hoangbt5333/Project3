@@ -109,4 +109,45 @@
             android:textSize="11sp" />
     </LinearLayout>
 
+    <!-- Explicit Action Buttons inside White Card (Immune to DayNight AlertDialog button bar tinting) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnCancelStudentPicker"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="12dp"
+            android:gravity="center"
+            android:background="@drawable/btn_hust_outline"
+            android:text="Hủy"
+            android:textAllCaps="false"
+            android:textColor="@color/hust_red"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnConfirmStudentPicker"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_weight="1.5"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="12dp"
+            android:gravity="center"
+            android:background="@drawable/btn_hust_primary"
+            android:text="Xác nhận Đăng ký"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
 </LinearLayout>

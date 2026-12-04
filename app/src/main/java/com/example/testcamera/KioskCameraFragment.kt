@@ -586,6 +586,13 @@ class KioskCameraFragment : Fragment() {
     private fun toggleTechMode() {
         isTechModeVisible = !isTechModeVisible
         currentUiMode = if (isTechModeVisible) CameraUiMode.TECH_DIAGNOSTICS else CameraUiMode.STUDENT_VERIFICATION
+        isNavigatingToProfile = false
+        cancelUnrecognizedAutoReset()
+        resetVerificationStreak()
+        resetLivenessStreak()
+        if (mCameraB?.isCameraOpened() == true) {
+            setVerificationState(VerificationState.IDLE)
+        }
         updateTechModeUI()
     }
 
@@ -1617,19 +1624,31 @@ class KioskCameraFragment : Fragment() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        AlertDialog.Builder(ctx)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btnCancelStudentPicker)
+        val btnConfirm = dialogView.findViewById<Button>(R.id.btnConfirmStudentPicker)
+
+        val dialog = AlertDialog.Builder(ctx)
             .setView(dialogView)
-            .setPositiveButton("Xác nhận Đăng ký") { _, _ ->
-                KioskSessionManager.touchInactivity()
-                val acc = selectedAccount
-                if (acc != null) {
-                    startMultiSampleEnrollment(ctx, acc)
-                } else {
-                    Toast.makeText(ctx, "Vui lòng chọn một tài khoản từ danh sách!", Toast.LENGTH_SHORT).show()
-                }
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnCancel.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            dialog.dismiss()
+        }
+
+        btnConfirm.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            val acc = selectedAccount
+            if (acc != null) {
+                dialog.dismiss()
+                startMultiSampleEnrollment(ctx, acc)
+            } else {
+                Toast.makeText(ctx, "Vui lòng chọn một tài khoản từ danh sách!", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Hủy", null)
-            .show()
+        }
+
+        dialog.show()
     }
 
     private fun startMultiSampleEnrollment(ctx: Context, account: UserAccount) {
@@ -1815,6 +1834,8 @@ class KioskCameraFragment : Fragment() {
             return
         }
 
+        val isTechDiagnostics = currentUiMode == CameraUiMode.TECH_DIAGNOSTICS || isTechModeVisible
+
         try {
             setVerificationState(VerificationState.VERIFYING)
 
@@ -1830,7 +1851,7 @@ class KioskCameraFragment : Fragment() {
                 appendLog("⚠️ [FR] Trích xuất embedding thất bại: vector rỗng, toàn 0 hoặc NaN - từ chối xác thực")
                 binding.tvRecognitionResultB.text = "⚠️ Embedding không hợp lệ"
                 binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
-                setVerificationState(VerificationState.UNRECOGNIZED)
+                setVerificationState(if (isTechDiagnostics) VerificationState.DETECTING else VerificationState.UNRECOGNIZED)
                 return
             }
 
@@ -1883,14 +1904,14 @@ class KioskCameraFragment : Fragment() {
                     val resultText = "⚠️ Không tìm thấy tài khoản tương ứng trong hệ thống (ID: ${matchedUser.studentId})"
                     binding.tvRecognitionResultB.text = resultText
                     binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
-                    setVerificationState(VerificationState.UNRECOGNIZED)
+                    setVerificationState(if (isTechDiagnostics) VerificationState.DETECTING else VerificationState.UNRECOGNIZED)
                     return
                 }
 
                 // Kiểm tra trạng thái tài khoản
                 if (!account.isActive()) {
-                    val now = System.currentTimeMillis()
-                    if (now < disabledAccountCooldownUntil) {
+                    val currentTimeMs = System.currentTimeMillis()
+                    if (!isTechDiagnostics && currentTimeMs < disabledAccountCooldownUntil) {
                         appendLog("⏳ [RBAC] Đang trong thời gian chờ (cooldown) sau cảnh báo tài khoản bị khóa: ${account.displayName}")
                         return
                     }
@@ -1901,14 +1922,12 @@ class KioskCameraFragment : Fragment() {
                     binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
                     setVerificationState(VerificationState.ACCOUNT_DISABLED, account)
 
-                    // Dừng luồng camera và hiển thị popup cảnh báo
-                    showDisabledAccountPopup(account)
+                    if (!isTechDiagnostics) {
+                        // Dừng luồng camera và hiển thị popup cảnh báo
+                        showDisabledAccountPopup(account)
+                    }
                     return
                 }
-
-                // Khóa callback để ngăn chặn duplicate session
-                isNavigatingToProfile = true
-                isAutoVerificationEnabled = false
 
                 val resultText = when (account.role) {
                     UserRole.STUDENT -> {
@@ -1926,8 +1945,19 @@ class KioskCameraFragment : Fragment() {
                 binding.tvRecognitionResultB.text = resultText
                 binding.tvRecognitionResultB.setTextColor(0xFF00E676.toInt())
 
-                // Show success status card & overlay banner
+                // Show success status card & overlay banner (banner stays GONE in Tech Diagnostics)
                 setVerificationState(VerificationState.SUCCESS, account)
+
+                if (isTechDiagnostics) {
+                    // Trong chế độ Chẩn đoán Kỹ thuật: chỉ hiển thị thông tin, giữ phiên hiện tại và không chuyển trang
+                    KioskSessionManager.touchInactivity()
+                    appendLog("🔬 [TECH_DIAG] Đã nhận diện: ${account.displayName} (${account.accountId}) [${account.role.displayName}] | Tương đồng: $percentStr (Giữ nguyên trang Chẩn đoán).")
+                    return
+                }
+
+                // Khóa callback để ngăn chặn duplicate session
+                isNavigatingToProfile = true
+                isAutoVerificationEnabled = false
 
                 // Start kiosk session with 90s inactivity timeout
                 KioskSessionManager.startSession(account)
@@ -1959,12 +1989,12 @@ class KioskCameraFragment : Fragment() {
                 appendLog("❌ [FR] Kết quả NO MATCH: Không có sinh viên nào trong DB đạt ngưỡng ${String.format(Locale.getDefault(), "%.1f%%", threshold * 100)}")
                 binding.tvRecognitionResultB.text = "❌ Không tìm thấy thông tin sinh viên phù hợp trong DB"
                 binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
-                setVerificationState(VerificationState.UNRECOGNIZED)
+                setVerificationState(if (isTechDiagnostics) VerificationState.DETECTING else VerificationState.UNRECOGNIZED)
             }
         } catch (e: Exception) {
             appendLog("❌ [FR] Ngoại lệ khi xác thực: ${e.message}")
             binding.tvRecognitionResultB.text = "⚠️ Lỗi so khớp: ${e.message}"
-            setVerificationState(VerificationState.UNRECOGNIZED)
+            setVerificationState(if (isTechDiagnostics) VerificationState.DETECTING else VerificationState.UNRECOGNIZED)
         }
     }
 

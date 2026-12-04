@@ -251,7 +251,30 @@ object UserFaceRepository {
             }
         }
 
-        if (top1User == null || top1Score < threshold) {
+        if (top1User == null) {
+            return null
+        }
+
+        // When only 1 user is enrolled, there is no Rank-2 user to enforce margin disambiguation.
+        // Require the match score to clear (threshold + minMargin) so borderline unregistered faces
+        // cannot falsely match the lone enrolled account.
+        val effectiveThreshold = if (userList.size == 1) {
+            maxOf(threshold, threshold + minMargin)
+        } else {
+            threshold
+        }
+
+        if (top1Score < effectiveThreshold) {
+            if (userList.size == 1 && top1Score >= threshold) {
+                try {
+                    android.util.Log.w(
+                        "UserFaceRepository",
+                        "⚠️ Single-user borderline match rejected: Top-1=${top1User.studentId} ($top1Score) < $effectiveThreshold"
+                    )
+                } catch (_: Exception) {
+                    // Ignore during unit tests without android log mock
+                }
+            }
             return null
         }
 

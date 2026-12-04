@@ -107,12 +107,17 @@
         android:textAlignment="center" />
 
     <!-- Big Confirmation / Resume Button -->
-    <Button
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnConfirmDisabledAccount"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:gravity="center"
         android:background="@drawable/btn_hust_primary"
         android:text="Xác nhận &amp; Mở lại camera"
+        android:textAllCaps="false"
         android:textColor="@color/white"
         android:textSize="14sp"
         android:textStyle="bold" />
