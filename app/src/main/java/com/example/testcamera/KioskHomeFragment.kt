@@ -1,12 +1,8 @@
 package com.example.testcamera
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.InputType
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -22,13 +18,6 @@ import com.example.testcamera.data.UserFaceRepository
 
 class KioskHomeFragment : Fragment() {
 
-    companion object {
-        private const val ADMIN_HOLD_DURATION_MS = 2000L
-    }
-
-    private val adminTriggerHandler = Handler(Looper.getMainLooper())
-    private var adminHoldRunnable: Runnable? = null
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -37,7 +26,6 @@ class KioskHomeFragment : Fragment() {
         return inflater.inflate(R.layout.fragment_kiosk_home, container, false)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -46,27 +34,11 @@ class KioskHomeFragment : Fragment() {
             (activity as? MainActivity)?.navigateToFragment(KioskCameraFragment(), addToBackStack = false)
         }
 
-        // Hidden admin access: press and hold HUST emblem for 2 seconds
+        // Admin access: tap HUST emblem to enter PIN
         val ivEmblem = view.findViewById<ImageView>(R.id.ivHomeEmblem)
-        ivEmblem?.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    cancelAdminHoldTimer()
-                    val runnable = Runnable {
-                        if (isAdded && context != null) {
-                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            showAdminLoginDialog()
-                        }
-                    }
-                    adminHoldRunnable = runnable
-                    adminTriggerHandler.postDelayed(runnable, ADMIN_HOLD_DURATION_MS)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    cancelAdminHoldTimer()
-                    true
-                }
-                else -> false
+        ivEmblem?.setOnClickListener {
+            if (isAdded && context != null) {
+                showAdminLoginDialog()
             }
         }
 
@@ -77,11 +49,6 @@ class KioskHomeFragment : Fragment() {
             UserFaceRepository.init(ctx)
             tvStatus?.text = getString(R.string.kiosk_system_ready)
         }
-    }
-
-    private fun cancelAdminHoldTimer() {
-        adminHoldRunnable?.let { adminTriggerHandler.removeCallbacks(it) }
-        adminHoldRunnable = null
     }
 
     private fun showAdminLoginDialog() {
@@ -111,10 +78,5 @@ class KioskHomeFragment : Fragment() {
             }
             .setNegativeButton("Hủy", null)
             .show()
-    }
-
-    override fun onDestroyView() {
-        cancelAdminHoldTimer()
-        super.onDestroyView()
     }
 }
