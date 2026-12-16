@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -23,11 +24,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.example.testcamera.data.KioskSessionManager
+import com.example.testcamera.kiosk.BackNavigationAction
+import com.example.testcamera.kiosk.KioskLockManager
 import com.example.testcamera.util.UsbDiagnosticHelper
 
 class MainActivity : AppCompatActivity() {
 
     private var sessionExpiryWarningDialog: AlertDialog? = null
+    private var hasAttemptedLockTaskOnStart = false
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -84,15 +88,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        registerKioskBackHandler()
+
         if (savedInstanceState == null) {
             navigateToHome()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableImmersiveKioskMode()
+        applyKioskLockIfConfigured()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             enableImmersiveKioskMode()
+            (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? AdminDashboardFragment)
+                ?.refreshKioskLockStatus()
         }
     }
 
@@ -111,6 +125,63 @@ class MainActivity : AppCompatActivity() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun registerKioskBackHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+                val isEnrollmentOrTech = (currentFragment as? KioskCameraFragment)?.isEnrollmentOrTechMode() == true
+                when (KioskLockManager.resolveBackNavigation(
+                    currentScreenName = currentFragment?.javaClass?.simpleName,
+                    backStackEntryCount = supportFragmentManager.backStackEntryCount,
+                    isEnrollmentOrTechCameraMode = isEnrollmentOrTech
+                )) {
+                    BackNavigationAction.POP_BACK_STACK -> {
+                        if (KioskSessionManager.isSessionActive) {
+                            KioskSessionManager.touchInactivity()
+                        }
+                        supportFragmentManager.popBackStack()
+                    }
+                    BackNavigationAction.POP_ADMIN_AND_END_SESSION -> {
+                        KioskSessionManager.endSession()
+                        navigateToHome()
+                    }
+                    BackNavigationAction.RETURN_TO_HOME -> {
+                        if (KioskSessionManager.isSessionActive) {
+                            KioskSessionManager.endSession()
+                        }
+                        navigateToHome()
+                    }
+                    BackNavigationAction.BLOCK_AT_ROOT -> {
+                        if (KioskSessionManager.isSessionActive) {
+                            KioskSessionManager.touchInactivity()
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    private fun applyKioskLockIfConfigured() {
+        if (!KioskLockManager.isKioskLockEnabled(this)) return
+        if (KioskLockManager.isDeviceOwner(this)) {
+            KioskLockManager.startKioskLock(this)
+        } else if (!hasAttemptedLockTaskOnStart) {
+            hasAttemptedLockTaskOnStart = true
+            KioskLockManager.startKioskLock(this)
+        }
+    }
+
+    fun enableKioskScreenLock(): Boolean {
+        KioskLockManager.setKioskLockEnabled(this, true)
+        hasAttemptedLockTaskOnStart = true
+        return KioskLockManager.startKioskLock(this)
+    }
+
+    fun disableKioskScreenLock(): Boolean {
+        KioskLockManager.setKioskLockEnabled(this, false)
+        return KioskLockManager.stopKioskLock(this)
     }
 
     private fun showSessionExpiryWarningDialog() {

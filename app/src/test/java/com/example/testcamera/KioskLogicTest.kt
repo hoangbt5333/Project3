@@ -6,6 +6,8 @@ import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.data.Student
 import com.example.testcamera.data.StudentRepository
 import com.example.testcamera.data.UserRole
+import com.example.testcamera.kiosk.BackNavigationAction
+import com.example.testcamera.kiosk.KioskLockManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -96,5 +98,41 @@ class KioskLogicTest {
         assertFalse(KioskSessionManager.isSessionActive)
         assertEquals(0, KioskSessionManager.remainingSeconds)
         assertNull(KioskSessionManager.currentAccount)
+    }
+
+    @Test
+    fun testKioskBackNavigationPolicy() {
+        assertEquals(
+            BackNavigationAction.BLOCK_AT_ROOT,
+            KioskLockManager.resolveBackNavigation("KioskHomeFragment", backStackEntryCount = 0)
+        )
+        assertEquals(
+            BackNavigationAction.BLOCK_AT_ROOT,
+            KioskLockManager.resolveBackNavigation("StudentProfileFragment", backStackEntryCount = 0)
+        )
+        assertEquals(
+            BackNavigationAction.RETURN_TO_HOME,
+            KioskLockManager.resolveBackNavigation(
+                "KioskCameraFragment",
+                backStackEntryCount = 0,
+                isEnrollmentOrTechCameraMode = false
+            )
+        )
+        assertEquals(
+            BackNavigationAction.POP_BACK_STACK,
+            KioskLockManager.resolveBackNavigation(
+                "KioskCameraFragment",
+                backStackEntryCount = 2,
+                isEnrollmentOrTechCameraMode = true
+            )
+        )
+        assertEquals(
+            BackNavigationAction.POP_ADMIN_AND_END_SESSION,
+            KioskLockManager.resolveBackNavigation("AdminDashboardFragment", backStackEntryCount = 1)
+        )
+        assertEquals(
+            BackNavigationAction.POP_BACK_STACK,
+            KioskLockManager.resolveBackNavigation("StudentTranscriptFragment", backStackEntryCount = 1)
+        )
     }
 }

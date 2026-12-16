@@ -19,6 +19,8 @@ import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.data.UserAccount
 import com.example.testcamera.data.UserFaceRepository
 import com.example.testcamera.data.UserRole
+import com.example.testcamera.kiosk.KioskLockManager
+import com.example.testcamera.kiosk.KioskLockStatus
 
 class AdminDashboardFragment : Fragment() {
 
@@ -91,6 +93,34 @@ class AdminDashboardFragment : Fragment() {
             (activity as? MainActivity)?.navigateToFragment(cameraFragment, addToBackStack = true)
         }
 
+        // Quick Action 3: Toggle Kiosk Screen Lock (Lock Task Mode / Screen Pinning)
+        view.findViewById<Button>(R.id.btnToggleKioskLock)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            val mainActivity = activity as? MainActivity ?: return@setOnClickListener
+            if (KioskLockManager.isCurrentlyInLockTask(mainActivity)) {
+                val stopped = mainActivity.disableKioskScreenLock()
+                Toast.makeText(
+                    mainActivity,
+                    if (stopped) "Đã tắt khóa màn hình Kiosk." else "Không thể tắt khóa màn hình Kiosk.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                val started = mainActivity.enableKioskScreenLock()
+                Toast.makeText(
+                    mainActivity,
+                    if (started) "Đã kích hoạt chế độ khóa màn hình Kiosk." else "Không thể bật khóa màn hình Kiosk trên thiết bị này.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            updateKioskLockCard(view)
+            view.postDelayed({
+                if (isAdded) updateKioskLockCard(view)
+            }, 400L)
+            view.postDelayed({
+                if (isAdded) updateKioskLockCard(view)
+            }, 1200L)
+        }
+
         // Session timeout & countdown listeners
         val tvSessionTimer = view.findViewById<TextView>(R.id.tvAdminSessionTimer)
         KioskSessionManager.setOnCountdownTickListener { seconds ->
@@ -138,7 +168,9 @@ class AdminDashboardFragment : Fragment() {
     private fun refreshDashboard(rootView: View) {
         val ctx = context ?: return
 
-        // 1. Update stats
+        // 1. Update Kiosk Lock card & stats
+        updateKioskLockCard(rootView)
+
         UserFaceRepository.init(ctx)
         val registeredFaceCount = UserFaceRepository.getUserCount(ctx)
         val allAccounts = AccountRepository.getAllAccounts()
@@ -232,6 +264,47 @@ class AdminDashboardFragment : Fragment() {
 
             rowView.addView(btnStatusToggle)
             container.addView(rowView)
+        }
+    }
+
+    private fun updateKioskLockCard(rootView: View) {
+        val ctx = context ?: return
+        val tvStatus = rootView.findViewById<TextView>(R.id.tvKioskLockStatus) ?: return
+        val tvHint = rootView.findViewById<TextView>(R.id.tvKioskLockHint) ?: return
+        val btnToggle = rootView.findViewById<Button>(R.id.btnToggleKioskLock) ?: return
+
+        val isOwner = KioskLockManager.isDeviceOwner(ctx)
+        val lockStatus = KioskLockManager.getLockStatus(ctx)
+
+        when (lockStatus) {
+            KioskLockStatus.LOCK_TASK_DEVICE_OWNER -> {
+                tvStatus.text = "🔒 Đang khóa toàn phần (Device Owner)"
+                tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
+                btnToggle.text = "Mở khóa Kiosk"
+            }
+            KioskLockStatus.LOCK_TASK_PINNED -> {
+                tvStatus.text = "📌 Đang ghim màn hình (Screen Pinning)"
+                tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
+                btnToggle.text = "Mở khóa Kiosk"
+            }
+            KioskLockStatus.UNLOCKED -> {
+                tvStatus.text = "🔓 Chưa khóa OS (Đang bật chặn nút Back & Immersive)"
+                tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning))
+                btnToggle.text = "Bật khóa Kiosk"
+            }
+        }
+
+        tvHint.text = if (isOwner) {
+            "Device Owner đã kích hoạt — khóa im lặng, chặn Home, Recents và thanh thông báo."
+        } else {
+            "Chưa kích hoạt Device Owner — đang dùng Screen Pinning của Android (hoặc cấp quyền qua adb dpm)."
+        }
+    }
+
+    fun refreshKioskLockStatus() {
+        val rootView = view ?: return
+        if (isAdded) {
+            updateKioskLockCard(rootView)
         }
     }
 }

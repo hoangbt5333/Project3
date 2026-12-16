@@ -2231,6 +2231,10 @@ class KioskCameraFragment : Fragment() {
         }
     }
 
+    fun isEnrollmentOrTechMode(): Boolean {
+        return currentUiMode != CameraUiMode.STUDENT_VERIFICATION
+    }
+
     fun onUsbPermissionGranted(device: UsbDevice) {
         appendLog("✅ Được cấp quyền USB cho: ${device.productName ?: device.deviceName}")
         refreshUsbDevices()
