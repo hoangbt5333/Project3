@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import com.example.testcamera.data.AccountRepository
+import com.example.testcamera.data.AdminPinManager
 import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.data.UserFaceRepository
 
@@ -65,7 +66,7 @@ class KioskHomeFragment : Fragment() {
             .setView(input)
             .setPositiveButton("Đăng nhập") { _, _ ->
                 val pin = input.text.toString().trim()
-                if (pin == "123456" || pin == "888888") {
+                if (AdminPinManager.verifyPin(ctx, pin)) {
                     val adminAccount = AccountRepository.findAccountById("ADMIN_01")
                     if (adminAccount != null) {
                         KioskSessionManager.startSession(adminAccount)

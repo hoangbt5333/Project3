@@ -2,7 +2,9 @@ package com.example.testcamera
 
 import com.example.testcamera.data.AccountRepository
 import com.example.testcamera.data.AccountStatus
+import com.example.testcamera.data.AdminPinManager
 import com.example.testcamera.data.KioskSessionManager
+import com.example.testcamera.data.PinChangeValidationResult
 import com.example.testcamera.data.Student
 import com.example.testcamera.data.StudentRepository
 import com.example.testcamera.data.UserRole
@@ -10,6 +12,7 @@ import com.example.testcamera.kiosk.BackNavigationAction
 import com.example.testcamera.kiosk.KioskLockManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -134,5 +137,42 @@ class KioskLogicTest {
             BackNavigationAction.POP_BACK_STACK,
             KioskLockManager.resolveBackNavigation("StudentTranscriptFragment", backStackEntryCount = 1)
         )
+    }
+
+    @Test
+    fun testAdminPinValidationAndHashing() {
+        assertTrue(AdminPinManager.isValidPinFormat("246810"))
+        assertTrue(AdminPinManager.isValidPinFormat("1234"))
+        assertFalse(AdminPinManager.isValidPinFormat("123"))
+        assertFalse(AdminPinManager.isValidPinFormat("12ab56"))
+        assertFalse(AdminPinManager.isValidPinFormat("1234567890123"))
+
+        assertEquals(
+            PinChangeValidationResult.WRONG_CURRENT_PIN,
+            AdminPinManager.validatePinChange(false, "000000", "246810", "246810")
+        )
+        assertEquals(
+            PinChangeValidationResult.INVALID_NEW_PIN_FORMAT,
+            AdminPinManager.validatePinChange(true, "123456", "12", "12")
+        )
+        assertEquals(
+            PinChangeValidationResult.PIN_CONFIRM_MISMATCH,
+            AdminPinManager.validatePinChange(true, "123456", "246810", "246811")
+        )
+        assertEquals(
+            PinChangeValidationResult.SAME_AS_CURRENT_PIN,
+            AdminPinManager.validatePinChange(true, "123456", "123456", "123456")
+        )
+        assertEquals(
+            PinChangeValidationResult.SUCCESS,
+            AdminPinManager.validatePinChange(true, "123456", "246810", "246810")
+        )
+
+        val hash1 = AdminPinManager.hashPin("246810", "salt_a")
+        val hash2 = AdminPinManager.hashPin("246810", "salt_a")
+        val hashOtherSalt = AdminPinManager.hashPin("246810", "salt_b")
+        assertEquals(64, hash1.length)
+        assertEquals(hash1, hash2)
+        assertNotEquals(hash1, hashOtherSalt)
     }
 }

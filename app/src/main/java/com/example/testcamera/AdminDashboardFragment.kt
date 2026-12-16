@@ -3,10 +3,13 @@ package com.example.testcamera
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -15,7 +18,9 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.testcamera.data.AccountRepository
 import com.example.testcamera.data.AccountStatus
+import com.example.testcamera.data.AdminPinManager
 import com.example.testcamera.data.KioskSessionManager
+import com.example.testcamera.data.PinChangeValidationResult
 import com.example.testcamera.data.UserAccount
 import com.example.testcamera.data.UserFaceRepository
 import com.example.testcamera.data.UserRole
@@ -23,6 +28,11 @@ import com.example.testcamera.kiosk.KioskLockManager
 import com.example.testcamera.kiosk.KioskLockStatus
 
 class AdminDashboardFragment : Fragment() {
+
+    private val lockPollHandler = Handler(Looper.getMainLooper())
+    private var lockPollRunnable: Runnable? = null
+    private var isLockTransitionInProgress = false
+    private var expectedLockStateAfterTransition: Boolean? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -96,29 +106,31 @@ class AdminDashboardFragment : Fragment() {
         // Quick Action 3: Toggle Kiosk Screen Lock (Lock Task Mode / Screen Pinning)
         view.findViewById<Button>(R.id.btnToggleKioskLock)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
+            if (isLockTransitionInProgress) return@setOnClickListener
             val mainActivity = activity as? MainActivity ?: return@setOnClickListener
-            if (KioskLockManager.isCurrentlyInLockTask(mainActivity)) {
-                val stopped = mainActivity.disableKioskScreenLock()
-                Toast.makeText(
-                    mainActivity,
-                    if (stopped) "Đã tắt khóa màn hình Kiosk." else "Không thể tắt khóa màn hình Kiosk.",
-                    Toast.LENGTH_SHORT
-                ).show()
+            val isCurrentlyLocked = KioskLockManager.isCurrentlyInLockTask(mainActivity)
+            if (isCurrentlyLocked) {
+                mainActivity.disableKioskScreenLock()
+                awaitLockTaskTransition(view, expectLocked = false)
             } else {
                 val started = mainActivity.enableKioskScreenLock()
-                Toast.makeText(
-                    mainActivity,
-                    if (started) "Đã kích hoạt chế độ khóa màn hình Kiosk." else "Không thể bật khóa màn hình Kiosk trên thiết bị này.",
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (!started) {
+                    Toast.makeText(mainActivity, "Không thể bật khóa màn hình Kiosk trên thiết bị này.", Toast.LENGTH_SHORT).show()
+                    updateKioskLockCard(view)
+                } else {
+                    awaitLockTaskTransition(view, expectLocked = true)
+                }
             }
-            updateKioskLockCard(view)
-            view.postDelayed({
-                if (isAdded) updateKioskLockCard(view)
-            }, 400L)
-            view.postDelayed({
-                if (isAdded) updateKioskLockCard(view)
-            }, 1200L)
+        }
+
+        // Quick Action 4: Change Admin PIN
+        view.findViewById<Button>(R.id.btnChangeAdminPin)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            if (!KioskSessionManager.isSessionActive || !KioskSessionManager.isAdmin()) {
+                Toast.makeText(context, "Chỉ Quản trị viên mới có quyền đổi mật khẩu Admin!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            showChangeAdminPinDialog(view)
         }
 
         // Session timeout & countdown listeners
@@ -161,6 +173,7 @@ class AdminDashboardFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        cancelLockPoll()
         KioskSessionManager.setOnCountdownTickListener(null)
         super.onDestroyView()
     }
@@ -168,8 +181,9 @@ class AdminDashboardFragment : Fragment() {
     private fun refreshDashboard(rootView: View) {
         val ctx = context ?: return
 
-        // 1. Update Kiosk Lock card & stats
+        // 1. Update Kiosk Lock card, Admin PIN status & stats
         updateKioskLockCard(rootView)
+        updateAdminPinStatusCard(rootView)
 
         UserFaceRepository.init(ctx)
         val registeredFaceCount = UserFaceRepository.getUserCount(ctx)
@@ -267,7 +281,84 @@ class AdminDashboardFragment : Fragment() {
         }
     }
 
+    private fun cancelLockPoll() {
+        lockPollRunnable?.let { lockPollHandler.removeCallbacks(it) }
+        lockPollRunnable = null
+        isLockTransitionInProgress = false
+        expectedLockStateAfterTransition = null
+    }
+
+    private fun awaitLockTaskTransition(rootView: View, expectLocked: Boolean) {
+        cancelLockPoll()
+        val ctx = context ?: return
+
+        val tvStatus = rootView.findViewById<TextView>(R.id.tvKioskLockStatus)
+        val btnToggle = rootView.findViewById<Button>(R.id.btnToggleKioskLock)
+
+        // Nếu hệ thống đã chuyển trạng thái ngay lập tức (vd: Device Owner hoặc stopLockTask nhanh)
+        if (KioskLockManager.isCurrentlyInLockTask(ctx) == expectLocked) {
+            updateKioskLockCard(rootView)
+            Toast.makeText(
+                ctx,
+                if (expectLocked) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        isLockTransitionInProgress = true
+        expectedLockStateAfterTransition = expectLocked
+        btnToggle?.isEnabled = false
+        btnToggle?.text = if (expectLocked) "Đang bật..." else "Đang tắt..."
+        tvStatus?.text = if (expectLocked) "⏳ Đang chờ hệ thống xác nhận khóa Kiosk..." else "⏳ Đang mở khóa Kiosk..."
+        tvStatus?.setTextColor(ContextCompat.getColor(ctx, R.color.status_info))
+
+        var attempts = 0
+        val maxAttempts = 50 // tối đa 7.5 giây (50 * 150ms) để chờ ScreenPinningConfirmation của Android
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!isAdded || view == null) {
+                    cancelLockPoll()
+                    return
+                }
+                val currentCtx = context ?: run {
+                    cancelLockPoll()
+                    return
+                }
+                val currentLocked = KioskLockManager.isCurrentlyInLockTask(currentCtx)
+                if (currentLocked == expectLocked) {
+                    cancelLockPoll()
+                    btnToggle?.isEnabled = true
+                    updateKioskLockCard(rootView)
+                    Toast.makeText(
+                        currentCtx,
+                        if (expectLocked) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
+                }
+
+                attempts++
+                if (attempts >= maxAttempts) {
+                    cancelLockPoll()
+                    btnToggle?.isEnabled = true
+                    updateKioskLockCard(rootView)
+                    Toast.makeText(
+                        currentCtx,
+                        if (expectLocked) "⚠️ Khóa màn hình chưa được bật (đã hủy hoặc hệ thống từ chối)." else "⚠️ Không thể tắt khóa màn hình Kiosk.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
+                }
+                lockPollHandler.postDelayed(this, 150L)
+            }
+        }
+        lockPollRunnable = runnable
+        lockPollHandler.postDelayed(runnable, 150L)
+    }
+
     private fun updateKioskLockCard(rootView: View) {
+        if (isLockTransitionInProgress) return
         val ctx = context ?: return
         val tvStatus = rootView.findViewById<TextView>(R.id.tvKioskLockStatus) ?: return
         val tvHint = rootView.findViewById<TextView>(R.id.tvKioskLockHint) ?: return
@@ -304,7 +395,95 @@ class AdminDashboardFragment : Fragment() {
     fun refreshKioskLockStatus() {
         val rootView = view ?: return
         if (isAdded) {
+            val expectedState = expectedLockStateAfterTransition
+            if (isLockTransitionInProgress && expectedState != null) {
+                val ctx = context ?: return
+                val isLocked = KioskLockManager.isCurrentlyInLockTask(ctx)
+                if (isLocked == expectedState) {
+                    cancelLockPoll()
+                    rootView.findViewById<Button>(R.id.btnToggleKioskLock)?.isEnabled = true
+                    Toast.makeText(
+                        ctx,
+                        if (expectedState) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
             updateKioskLockCard(rootView)
         }
+    }
+
+    private fun updateAdminPinStatusCard(rootView: View) {
+        val ctx = context ?: return
+        val tvStatus = rootView.findViewById<TextView>(R.id.tvAdminPinStatus) ?: return
+        val btnChange = rootView.findViewById<Button>(R.id.btnChangeAdminPin) ?: return
+
+        val isAdmin = KioskSessionManager.isAdmin()
+        btnChange.isEnabled = isAdmin
+        btnChange.alpha = if (isAdmin) 1.0f else 0.5f
+
+        if (AdminPinManager.hasCustomPin(ctx)) {
+            tvStatus.text = "✅ Đã thiết lập mã PIN tùy chỉnh (lưu mã hóa SHA-256)"
+            tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
+        } else {
+            tvStatus.text = "⚠️ Đang dùng mã PIN mặc định (khuyến nghị đổi ngay)"
+            tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning))
+        }
+    }
+
+    private fun showChangeAdminPinDialog(rootView: View) {
+        val ctx = context ?: return
+        val dialogView = LayoutInflater.from(ctx).inflate(R.layout.dialog_change_admin_pin, null)
+        val etCurrentPin = dialogView.findViewById<EditText>(R.id.etCurrentAdminPin)
+        val etNewPin = dialogView.findViewById<EditText>(R.id.etNewAdminPin)
+        val etConfirmPin = dialogView.findViewById<EditText>(R.id.etConfirmAdminPin)
+
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle("Đổi mật khẩu (PIN) Quản trị")
+            .setView(dialogView)
+            .setPositiveButton("Lưu mật khẩu", null)
+            .setNegativeButton("Hủy") { _, _ ->
+                KioskSessionManager.touchInactivity()
+            }
+            .create()
+
+        dialog.setOnShowListener {
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.setOnClickListener {
+                KioskSessionManager.touchInactivity()
+                etCurrentPin.error = null
+                etNewPin.error = null
+                etConfirmPin.error = null
+
+                val currentPin = etCurrentPin.text?.toString().orEmpty()
+                val newPin = etNewPin.text?.toString().orEmpty()
+                val confirmPin = etConfirmPin.text?.toString().orEmpty()
+
+                when (AdminPinManager.changePin(ctx, currentPin, newPin, confirmPin)) {
+                    PinChangeValidationResult.SUCCESS -> {
+                        Toast.makeText(ctx, "✅ Đã đổi mã PIN Quản trị viên thành công.", Toast.LENGTH_SHORT).show()
+                        updateAdminPinStatusCard(rootView)
+                        dialog.dismiss()
+                    }
+                    PinChangeValidationResult.WRONG_CURRENT_PIN -> {
+                        etCurrentPin.error = "Mã PIN hiện tại không đúng"
+                        etCurrentPin.requestFocus()
+                    }
+                    PinChangeValidationResult.INVALID_NEW_PIN_FORMAT -> {
+                        etNewPin.error = "Mã PIN phải gồm ${AdminPinManager.MIN_PIN_LENGTH}-${AdminPinManager.MAX_PIN_LENGTH} chữ số"
+                        etNewPin.requestFocus()
+                    }
+                    PinChangeValidationResult.PIN_CONFIRM_MISMATCH -> {
+                        etConfirmPin.error = "Mã PIN xác nhận không khớp"
+                        etConfirmPin.requestFocus()
+                    }
+                    PinChangeValidationResult.SAME_AS_CURRENT_PIN -> {
+                        etNewPin.error = "Mã PIN mới không được trùng mã PIN hiện tại"
+                        etNewPin.requestFocus()
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 }
