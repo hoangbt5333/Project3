@@ -51,7 +51,7 @@ class StudentProfileFragment : Fragment() {
         // Service 2: In Bảng Điểm
         val printGradesAction = View.OnClickListener {
             KioskSessionManager.touchInactivity()
-            openServicePlaceholder("In Bảng Điểm Sinh Viên")
+            openServicePlaceholder("In bảng điểm")
         }
         view.findViewById<Button>(R.id.btnPrintGrades)?.setOnClickListener(printGradesAction)
         view.findViewById<View>(R.id.cardBtnPrintGrades)?.setOnClickListener(printGradesAction)
@@ -59,7 +59,7 @@ class StudentProfileFragment : Fragment() {
         // Service 3: Dịch Vụ Khác
         val otherServicesAction = View.OnClickListener {
             KioskSessionManager.touchInactivity()
-            openServicePlaceholder("Dịch Vụ Sinh Viên Khác")
+            openServicePlaceholder("Dịch vụ khác")
         }
         view.findViewById<Button>(R.id.btnOtherServices)?.setOnClickListener(otherServicesAction)
         view.findViewById<View>(R.id.cardBtnOtherServices)?.setOnClickListener(otherServicesAction)
@@ -76,7 +76,7 @@ class StudentProfileFragment : Fragment() {
         KioskSessionManager.setOnCountdownTickListener { seconds ->
             activity?.runOnUiThread {
                 if (isAdded) {
-                    tvSessionTimer?.text = "Phiên làm việc tự động kết thúc sau ${seconds}s không tương tác (Chạm để gia hạn)."
+                    tvSessionTimer?.text = "Tự đăng xuất sau ${seconds}s"
                 }
             }
         }

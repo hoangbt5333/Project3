@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="12dp"
-        android:hint="Nhập mã PIN hiện tại"
+        android:hint="PIN hiện tại"
         android:inputType="numberPassword"
         android:maxLength="12" />
 
@@ -39,7 +39,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="12dp"
-        android:hint="Nhập mã PIN mới"
+        android:hint="PIN mới"
         android:inputType="numberPassword"
         android:maxLength="12" />
 
@@ -56,7 +56,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:hint="Nhập lại mã PIN mới"
+        android:hint="Nhập lại PIN mới"
         android:inputType="numberPassword"
         android:maxLength="12" />
 

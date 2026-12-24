@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootStudentProfile"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -32,7 +33,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CỔNG DỊCH VỤ SINH VIÊN"
+                android:text="TRANG CÁ NHÂN"
                 android:textColor="@color/white"
                 android:textSize="17sp"
                 android:textStyle="bold"
@@ -55,7 +56,7 @@
             android:layout_height="44dp"
             android:backgroundTint="#40FFFFFF"
             android:textColor="@color/white"
-            android:text="🚪  Kết thúc phiên"
+            android:text="Thoát"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -101,7 +102,7 @@
                         android:id="@+id/tvStudentName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Nguyễn Văn An"
+                        tools:text="Nguyễn Văn An"
                         android:textColor="@color/hust_red"
                         android:textSize="22sp"
                         android:textStyle="bold" />
@@ -120,7 +121,7 @@
                             android:background="@drawable/badge_status_bg"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="3dp"
-                            android:text="MSSV: 20231001"
+                            tools:text="MSSV: 20231001"
                             android:textColor="@color/status_info"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -130,7 +131,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
-                            android:text="Lớp: IT1-01 • Khoa: Công nghệ Thông tin"
+                            tools:text="Lớp: IT1-01 • Khoa: Công nghệ Thông tin"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -139,7 +140,7 @@
                         android:id="@+id/tvStudentEmail"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Email: an.nv231001@sis.hust.edu.vn"
+                        tools:text="Email: an.nv231001@sis.hust.edu.vn"
                         android:textColor="@color/text_muted"
                         android:textSize="12sp"
                         android:paddingTop="4dp" />
@@ -168,7 +169,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Phiên làm việc tự động kết thúc sau 90 giây không tương tác."
+                    android:text="Tự đăng xuất sau 90s"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -177,7 +178,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CHỌN DỊCH VỤ KIOSK TỰ PHỤC VỤ:"
+                android:text="DỊCH VỤ"
                 android:textColor="@color/hust_red_dark"
                 android:textSize="15sp"
                 android:textStyle="bold"
@@ -212,7 +213,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xem Bảng Điểm Học Tập"
+                        android:text="Xem bảng điểm"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -220,7 +221,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tra cứu điểm thi các học phần, điểm trung bình CPA/GPA và tiến độ tích lũy"
+                        android:text="Điểm các học phần đã học"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
                         android:paddingTop="2dp" />
@@ -233,7 +234,7 @@
                     android:layout_height="wrap_content"
                     android:backgroundTint="@color/hust_red"
                     android:textColor="@color/white"
-                    android:text="Tra cứu ▶"
+                    android:text="Xem ▶"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -266,7 +267,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="In Bảng Điểm Sinh Viên"
+                        android:text="In bảng điểm"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -274,7 +275,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="In bảng điểm chính thức kèm chữ ký số xác thực tại máy in Kiosk"
+                        android:text="Chức năng demo (chưa hỗ trợ)"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
                         android:paddingTop="2dp" />
@@ -287,7 +288,7 @@
                     android:layout_height="wrap_content"
                     android:backgroundTint="@color/hust_red"
                     android:textColor="@color/white"
-                    android:text="In ngay ▶"
+                    android:text="Mở ▶"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -320,7 +321,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Dịch Vụ Sinh Viên Khác"
+                        android:text="Dịch vụ khác"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -328,7 +329,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xác nhận sinh viên, đăng ký giấy tờ đào tạo, thủ tục vay vốn học tập"
+                        android:text="Chức năng demo (chưa hỗ trợ)"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
                         android:paddingTop="2dp" />
@@ -340,7 +341,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@color/hust_red"
-                    android:text="Khám phá ▶"
+                    android:text="Mở ▶"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -351,7 +352,7 @@
                 android:layout_height="56dp"
                 android:background="@drawable/btn_end_session"
                 android:backgroundTint="@null"
-                android:text="🚪  KẾT THÚC PHIÊN LÀM VIỆC"
+                android:text="KẾT THÚC PHIÊN"
                 android:textColor="@color/white"
                 android:textSize="15sp"
                 android:textStyle="bold"

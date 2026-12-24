@@ -34,7 +34,7 @@ class KioskServicePlaceholderFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val serviceName = arguments?.getString(ARG_SERVICE_NAME) ?: "DỊCH VỤ SINH VIÊN"
+        val serviceName = arguments?.getString(ARG_SERVICE_NAME) ?: "DỊCH VỤ"
         val student = KioskSessionManager.currentStudent
         if (student == null || !KioskSessionManager.isSessionActive) {
             KioskSessionManager.endSession()

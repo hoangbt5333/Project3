@@ -29,7 +29,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="TÀI KHOẢN BỊ VÔ HIỆU HÓA"
+        android:text="TÀI KHOẢN BỊ KHÓA"
         android:textColor="@color/status_error"
         android:textSize="18sp"
         android:textStyle="bold"
@@ -39,7 +39,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Hệ thống Kiosk tạm dừng quyền truy cập của tài khoản này"
+        android:text="Tạm dừng truy cập"
         android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:paddingTop="4dp"
@@ -90,7 +90,7 @@
             android:background="#FFEBEE"
             android:paddingHorizontal="10dp"
             android:paddingVertical="4dp"
-            android:text="TRẠNG THÁI: ĐÃ BỊ KHÓA"
+            android:text="ĐÃ KHÓA"
             android:textColor="@color/status_error"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -100,7 +100,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="⚠️ Vui lòng liên hệ Văn phòng Quản lý Đào tạo hoặc Quản trị viên Kiosk để kiểm tra lý do và mở khóa tài khoản trước khi tiếp tục."
+        android:text="Liên hệ quản trị để mở khóa."
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:paddingBottom="18dp"
@@ -116,7 +116,7 @@
         android:paddingVertical="12dp"
         android:gravity="center"
         android:background="@drawable/btn_hust_primary"
-        android:text="Xác nhận &amp; Mở lại camera"
+        android:text="Đóng"
         android:textAllCaps="false"
         android:textColor="@color/white"
         android:textSize="14sp"

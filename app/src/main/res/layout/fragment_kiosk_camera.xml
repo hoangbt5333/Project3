@@ -24,7 +24,7 @@
             android:layout_height="44dp"
             android:backgroundTint="#40FFFFFF"
             android:textColor="@color/white"
-            android:text="◀  Màn hình chính"
+            android:text="◀  Trang chủ"
             android:textSize="13sp"
             android:textStyle="bold"
             android:paddingHorizontal="12dp" />
@@ -49,7 +49,7 @@
                 android:id="@+id/tvCameraScreenTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="XÁC THỰC DANH TÍNH SINH VIÊN"
+                android:text="XÁC THỰC KHUÔN MẶT"
                 android:textColor="@color/white"
                 android:textSize="17sp"
                 android:textStyle="bold"
@@ -91,7 +91,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:text="Vui lòng đứng thẳng, nhìn vào khung camera để hệ thống nhận diện"
+        android:text="Nhìn thẳng vào khung camera"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textAlignment="center"
@@ -149,7 +149,7 @@
             android:background="#CC000000"
             android:paddingHorizontal="20dp"
             android:paddingVertical="12dp"
-            android:text="Đang kết nối Camera RGB Kiosk..."
+            android:text="Đang kết nối camera..."
             android:textAlignment="center"
             android:textColor="@color/white"
             android:textSize="14sp"
@@ -267,7 +267,7 @@
                 android:id="@+id/tvSuccessNextScreen"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Đang chuyển tới Cổng dịch vụ..."
+                android:text="Đang chuyển trang..."
                 android:textColor="#AAAAAA"
                 android:textSize="12sp"
                 android:paddingTop="12dp" />
@@ -315,7 +315,7 @@
                     android:id="@+id/tvStatusTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Đang kết nối camera Kiosk..."
+                    android:text="Đang kết nối camera..."
                     android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -324,7 +324,7 @@
                     android:id="@+id/tvStatusMessage"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Vui lòng giữ nguyên khuôn mặt trong khung hình"
+                    android:text="Giữ mặt trong khung"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -370,7 +370,7 @@
             android:id="@+id/tvEnrollAccountTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Chưa chọn tài khoản đăng ký"
+            android:text="Chưa chọn tài khoản"
             android:textColor="@color/hust_red"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -380,7 +380,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="2dp"
-            android:text="Nhấn nút bên dưới để chọn tài khoản Sinh viên, Quản trị viên hoặc Kỹ thuật viên."
+            android:text="Chọn tài khoản để bắt đầu."
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -399,7 +399,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="4dp"
-            android:text="Tiến độ thu thập mẫu: 0/3"
+            android:text="Mẫu: 0/3"
             android:textColor="@color/text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -421,7 +421,7 @@
                 android:paddingVertical="12dp"
                 android:gravity="center"
                 android:background="@drawable/btn_hust_primary"
-                android:text="Chọn tài khoản &amp; Quét mẫu"
+                android:text="Chọn tài khoản"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 android:textSize="13sp"
@@ -437,7 +437,7 @@
                 android:paddingVertical="12dp"
                 android:gravity="center"
                 android:background="@drawable/btn_hust_outline"
-                android:text="◀ Quay lại Quản trị"
+                android:text="◀ Quay lại"
                 android:textAllCaps="false"
                 android:textColor="@color/hust_red"
                 android:textSize="13sp"
@@ -463,7 +463,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🛠️ BẢNG ĐIỀU KHIỂN KỸ THUẬT &amp; CẤU HÌNH DUAL CAMERA"
+                    android:text="KỸ THUẬT DUAL CAMERA"
                     android:textColor="@color/hust_gold"
                     android:textSize="14sp"
                     android:textStyle="bold"
@@ -490,7 +490,7 @@
                             android:id="@+id/tvTitleA"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="📷 Camera A (IR / Thermal)"
+                            android:text="📷 Camera A (IR)"
                             android:textColor="#4CAF50"
                             android:textStyle="bold"
                             android:textSize="12sp" />
@@ -827,7 +827,7 @@
                         android:layout_height="40dp"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="#FFD700"
-                        android:text="🛡️ MỞ ADMIN DASHBOARD"
+                        android:text="ADMIN DASHBOARD"
                         android:textColor="#000000"
                         android:textSize="12sp"
                         android:textStyle="bold" />

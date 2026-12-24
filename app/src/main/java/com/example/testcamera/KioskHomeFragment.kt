@@ -55,14 +55,14 @@ class KioskHomeFragment : Fragment() {
     private fun showAdminLoginDialog() {
         val ctx = context ?: return
         val input = EditText(ctx).apply {
-            hint = "Nhập mã PIN quản trị viên"
+            hint = "Mã PIN"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setPadding(40, 30, 40, 30)
         }
 
         AlertDialog.Builder(ctx)
-            .setTitle("Đăng nhập Quản trị viên")
-            .setMessage("Vui lòng nhập mã PIN để truy cập Bảng điều khiển Quản trị viên:")
+            .setTitle("Đăng nhập Quản trị")
+            .setMessage("Nhập mã PIN quản trị:")
             .setView(input)
             .setPositiveButton("Đăng nhập") { _, _ ->
                 val pin = input.text.toString().trim()
@@ -70,11 +70,11 @@ class KioskHomeFragment : Fragment() {
                     val adminAccount = AccountRepository.findAccountById("ADMIN_01")
                     if (adminAccount != null) {
                         KioskSessionManager.startSession(adminAccount)
-                        Toast.makeText(ctx, "Đăng nhập Quản trị viên thành công.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Đăng nhập thành công", Toast.LENGTH_SHORT).show()
                         (activity as? MainActivity)?.navigateToFragment(AdminDashboardFragment(), addToBackStack = true)
                     }
                 } else {
-                    Toast.makeText(ctx, "Mã PIN không chính xác!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Sai mã PIN", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton("Hủy", null)

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/layoutTranscriptRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -15,7 +16,7 @@
         android:layout_width="90dp"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="20252"
+        tools:text="20252"
         android:textColor="@color/text_primary"
         android:textSize="13sp" />
 
@@ -30,7 +31,7 @@
         android:layout_width="110dp"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="IT4611"
+        tools:text="IT4611"
         android:textColor="@color/text_primary"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -48,7 +49,7 @@
         android:layout_weight="1"
         android:gravity="center_vertical|start"
         android:paddingHorizontal="14dp"
-        android:text="Các hệ thống phân tán và ứng dụng"
+        tools:text="Các hệ thống phân tán và ứng dụng"
         android:textColor="@color/text_primary"
         android:textSize="13sp" />
 
@@ -63,7 +64,7 @@
         android:layout_width="60dp"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="2"
+        tools:text="2"
         android:textColor="@color/text_primary"
         android:textSize="13sp" />
 
@@ -78,7 +79,7 @@
         android:layout_width="130dp"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="A"
+        tools:text="A"
         android:textColor="@color/hust_red"
         android:textSize="14sp"
         android:textStyle="bold" />

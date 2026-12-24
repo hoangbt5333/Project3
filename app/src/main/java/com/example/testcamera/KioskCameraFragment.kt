@@ -614,7 +614,7 @@ class KioskCameraFragment : Fragment() {
             binding.btnToggleTechMode.visibility = if (hasTechAccess) View.VISIBLE else View.GONE
             binding.tvMainStatusBadge.visibility = if (hasTechAccess) View.VISIBLE else View.GONE
             binding.btnToggleTechMode.text = "👤 Chế độ SV"
-            binding.tvCameraScreenTitle.text = "BẢNG KỸ THUẬT & CAMERA"
+            binding.tvCameraScreenTitle.text = "KỸ THUẬT & CAMERA"
             binding.tvBadgeIrA.text = "IR (Camera A)"
             binding.pipContainerA.alpha = 1f
             binding.tvBadgeIrA.visibility = View.VISIBLE
@@ -667,14 +667,14 @@ class KioskCameraFragment : Fragment() {
             binding.tvMainStatusBadge.visibility = View.GONE
             binding.btnToggleTechMode.text = "⚙️ Kỹ thuật"
             binding.tvCameraScreenTitle.text = if (isEnrollment) {
-                "ĐĂNG KÝ KHUÔN MẶT TÀI KHOẢN"
+                "ĐĂNG KÝ KHUÔN MẶT"
             } else {
-                "XÁC THỰC DANH TÍNH SINH VIÊN"
+                "XÁC THỰC KHUÔN MẶT"
             }
             binding.tvInstructionHint.text = if (isEnrollment) {
-                "Vui lòng nhìn thẳng vào khung camera để hệ thống thu thập 3 mẫu khuôn mặt"
+                "Nhìn thẳng để lấy 3 mẫu"
             } else {
-                "Vui lòng đứng thẳng, nhìn vào khung camera để hệ thống nhận diện"
+                "Nhìn thẳng vào khung camera"
             }
 
             // Keep Camera A Surface alive at 1dp x 1dp (alpha 0f) so IR frames stream silently for Anti-Spoofing
@@ -726,8 +726,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.CAMERA_CONNECTING -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_face_scan)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.status_info))
-                binding.tvStatusTitle.text = "Đang kết nối camera Kiosk..."
-                binding.tvStatusMessage.text = "Vui lòng đợi thiết bị khởi tạo kết nối"
+                binding.tvStatusTitle.text = "Đang kết nối camera..."
+                binding.tvStatusMessage.text = "Vui lòng chờ..."
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -735,8 +735,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.IDLE -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_face_scan)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.hust_red))
-                binding.tvStatusTitle.text = "Chờ xác thực"
-                binding.tvStatusMessage.text = "Vui lòng nhìn thẳng vào khung camera để nhận diện"
+                binding.tvStatusTitle.text = "Sẵn sàng"
+                binding.tvStatusMessage.text = "Nhìn thẳng vào camera"
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -745,8 +745,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.DETECTING -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_face_scan)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.hust_gold))
-                binding.tvStatusTitle.text = "Đã phát hiện khuôn mặt"
-                binding.tvStatusMessage.text = "Vui lòng giữ nguyên vị trí trong khung hình..."
+                binding.tvStatusTitle.text = "Đã thấy khuôn mặt"
+                binding.tvStatusMessage.text = "Giữ yên..."
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -755,8 +755,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.CHECKING_LIVENESS -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_face_scan)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.hust_gold))
-                binding.tvStatusTitle.text = "Đang kiểm tra xác thực sinh trắc học..."
-                binding.tvStatusMessage.text = "Vui lòng giữ nguyên vị trí và nhìn thẳng..."
+                binding.tvStatusTitle.text = "Đang kiểm tra..."
+                binding.tvStatusMessage.text = "Giữ yên..."
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.VISIBLE
                 binding.progressVerification.progress = livenessPassStreak.coerceIn(0, REQUIRED_LIVENESS_FRAMES)
@@ -766,8 +766,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.LIVENESS_FAILED -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_alert)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.status_warning))
-                binding.tvStatusTitle.text = "Vui lòng nhìn thẳng và giữ yên"
-                binding.tvStatusMessage.text = "Hệ thống đang chuẩn bị lại cảm biến..."
+                binding.tvStatusTitle.text = "Vui lòng thử lại"
+                binding.tvStatusMessage.text = "Đang đặt lại..."
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -776,8 +776,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.VERIFYING -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_face_scan)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.hust_red))
-                binding.tvStatusTitle.text = "Đang xác minh danh tính..."
-                binding.tvStatusMessage.text = "Vui lòng giữ nguyên khuôn mặt trong giây lát..."
+                binding.tvStatusTitle.text = "Đang nhận diện..."
+                binding.tvStatusMessage.text = "Giữ yên..."
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.VISIBLE
                 binding.progressVerification.progress = currentStreakCount.coerceIn(1, REQUIRED_CONSECUTIVE_MATCHES)
@@ -788,11 +788,11 @@ class KioskCameraFragment : Fragment() {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_check_circle)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.status_success))
                 binding.tvStatusTitle.text = when (account?.role) {
-                    UserRole.ADMIN -> "Đăng nhập Quản trị viên"
-                    UserRole.TECHNICIAN -> "Đăng nhập Kỹ thuật viên"
+                    UserRole.ADMIN -> "Đăng nhập Quản trị"
+                    UserRole.TECHNICIAN -> "Đăng nhập Kỹ thuật"
                     else -> "Xác thực thành công!"
                 }
-                binding.tvStatusMessage.text = if (account != null) "Xin chào: ${account.displayName} (${account.accountId})" else "Xác thực thành công"
+                binding.tvStatusMessage.text = if (account != null) "${account.displayName} (${account.accountId})" else "Xác thực thành công"
                 binding.btnRetryVerification.visibility = View.GONE
                 binding.progressVerification.visibility = View.GONE
 
@@ -800,13 +800,10 @@ class KioskCameraFragment : Fragment() {
                     binding.tvSuccessStudentName.text = "Xin chào: ${account.displayName}"
                     binding.tvSuccessStudentId.text = when (account.role) {
                         UserRole.STUDENT -> "MSSV: ${account.accountId} • Lớp: ${account.studentDetails?.className ?: "N/A"}"
-                        UserRole.ADMIN -> "Mã: ${account.accountId} • Quản trị viên Kiosk"
-                        UserRole.TECHNICIAN -> "Mã: ${account.accountId} • Kỹ thuật viên Kiosk"
+                        UserRole.ADMIN -> "Mã: ${account.accountId} • Quản trị viên"
+                        UserRole.TECHNICIAN -> "Mã: ${account.accountId} • Kỹ thuật viên"
                     }
-                    binding.tvSuccessNextScreen.text = when (account.role) {
-                        UserRole.STUDENT -> "Đang chuyển tới Cổng dịch vụ sinh viên..."
-                        UserRole.ADMIN, UserRole.TECHNICIAN -> "Đang chuyển tới Bảng điều khiển quản trị..."
-                    }
+                    binding.tvSuccessNextScreen.text = "Đang chuyển trang..."
                 }
                 binding.layoutSuccessBanner.visibility = if (isTechModeVisible) View.GONE else View.VISIBLE
                 binding.faceOverlayB.setHighlightColor(ContextCompat.getColor(ctx, R.color.status_success))
@@ -814,8 +811,8 @@ class KioskCameraFragment : Fragment() {
             VerificationState.UNRECOGNIZED -> {
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_alert)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.status_warning))
-                binding.tvStatusTitle.text = "Không nhận diện được khuôn mặt"
-                binding.tvStatusMessage.text = "Vui lòng đứng thẳng trước camera hoặc liên hệ bộ phận hỗ trợ. Hệ thống tự thử lại sau giây lát."
+                binding.tvStatusTitle.text = "Chưa nhận diện được"
+                binding.tvStatusMessage.text = "Thử lại sau giây lát."
                 binding.btnRetryVerification.visibility = View.VISIBLE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -827,8 +824,8 @@ class KioskCameraFragment : Fragment() {
                 mainHandler.removeCallbacks(cameraIdleTimeoutRunnable)
                 binding.ivStatusIcon.setImageResource(R.drawable.ic_alert)
                 binding.ivStatusIcon.setColorFilter(ContextCompat.getColor(ctx, R.color.status_error))
-                binding.tvStatusTitle.text = "Tài khoản bị vô hiệu hóa"
-                binding.tvStatusMessage.text = if (account != null) "Tài khoản '${account.displayName}' (${account.accountId}) đã bị khóa" else "Tài khoản bị vô hiệu hóa"
+                binding.tvStatusTitle.text = "Tài khoản bị khóa"
+                binding.tvStatusMessage.text = if (account != null) "${account.displayName} (${account.accountId})" else "Tài khoản bị khóa"
                 binding.btnRetryVerification.visibility = View.VISIBLE
                 binding.progressVerification.visibility = View.GONE
                 binding.layoutSuccessBanner.visibility = View.GONE
@@ -942,7 +939,7 @@ class KioskCameraFragment : Fragment() {
             binding.tvDeviceInfoA.text = "Thiết bị: Chưa kết nối"
             binding.tvStatusBadgeA.text = "CHƯA PHÁT HIỆN"
             binding.tvStatusBadgeA.setBackgroundColor(0xFF555555.toInt())
-            binding.tvOverlayA.text = "Chưa cắm Cam A (IR)"
+            binding.tvOverlayA.text = "Chưa cắm IR"
             binding.tvOverlayA.visibility = View.VISIBLE
         } else {
             val typeLabel = if (info.isIrCamera) " [IR]" else ""
@@ -950,12 +947,12 @@ class KioskCameraFragment : Fragment() {
             if (!info.hasPermission) {
                 binding.tvStatusBadgeA.text = "CẦN QUYỀN USB"
                 binding.tvStatusBadgeA.setBackgroundColor(0xFFE65100.toInt())
-                binding.tvOverlayA.text = "Đang xin quyền truy cập USB..."
+                binding.tvOverlayA.text = "Đang xin quyền USB..."
                 binding.tvOverlayA.visibility = View.VISIBLE
             } else if (mCameraA?.isCameraOpened() != true) {
                 binding.tvStatusBadgeA.text = "SẴN SÀNG"
                 binding.tvStatusBadgeA.setBackgroundColor(0xFF1565C0.toInt())
-                binding.tvOverlayA.text = "Camera IR sẵn sàng. Đang kết nối luồng video..."
+                binding.tvOverlayA.text = "Đang mở IR..."
                 binding.tvOverlayA.visibility = View.VISIBLE
                 // Tự động kết nối Camera A (IR) nếu đã có quyền
                 connectCameraA()
@@ -968,7 +965,7 @@ class KioskCameraFragment : Fragment() {
             binding.tvDeviceInfoB.text = "Thiết bị: Chưa kết nối"
             binding.tvStatusBadgeB.text = "CHƯA PHÁT HIỆN"
             binding.tvStatusBadgeB.setBackgroundColor(0xFF555555.toInt())
-            binding.tvOverlayB.text = "Vui lòng cắm Camera UVC RGB"
+            binding.tvOverlayB.text = "Chưa kết nối camera RGB"
             binding.tvOverlayB.visibility = View.VISIBLE
             setVerificationState(VerificationState.CAMERA_CONNECTING)
         } else {
@@ -977,13 +974,13 @@ class KioskCameraFragment : Fragment() {
             if (!info.hasPermission) {
                 binding.tvStatusBadgeB.text = "CẦN QUYỀN USB"
                 binding.tvStatusBadgeB.setBackgroundColor(0xFFE65100.toInt())
-                binding.tvOverlayB.text = "Đang xin quyền truy cập USB Camera..."
+                binding.tvOverlayB.text = "Đang xin quyền USB..."
                 binding.tvOverlayB.visibility = View.VISIBLE
                 setVerificationState(VerificationState.CAMERA_CONNECTING)
             } else if (mCameraB?.isCameraOpened() != true) {
                 binding.tvStatusBadgeB.text = "SẴN SÀNG"
                 binding.tvStatusBadgeB.setBackgroundColor(0xFF1565C0.toInt())
-                binding.tvOverlayB.text = "Camera sẵn sàng. Đang kết nối luồng video..."
+                binding.tvOverlayB.text = "Đang mở camera..."
                 binding.tvOverlayB.visibility = View.VISIBLE
                 // Tự động kết nối Camera B nếu đã có quyền
                 connectCameraB()
@@ -1121,14 +1118,14 @@ class KioskCameraFragment : Fragment() {
                             appendLog("🔴 Camera A: Đã đóng.")
                             binding.tvStatusBadgeA.text = "ĐÃ ĐÓNG"
                             binding.tvStatusBadgeA.setBackgroundColor(0xFF757575.toInt())
-                            binding.tvOverlayA.text = "Camera A đã đóng"
+                            binding.tvOverlayA.text = "IR đã đóng"
                             binding.tvOverlayA.visibility = View.VISIBLE
                         }
                         ICameraStateCallBack.State.ERROR -> {
                             appendLog("❌ Camera A Lỗi: ${msg ?: "Không xác định"}")
                             binding.tvStatusBadgeA.text = "LỖI"
                             binding.tvStatusBadgeA.setBackgroundColor(0xFFB71C1C.toInt())
-                            binding.tvOverlayA.text = "Lỗi Cam A: ${msg ?: "Lỗi"}"
+                            binding.tvOverlayA.text = "Lỗi IR: ${msg ?: "Lỗi"}"
                             binding.tvOverlayA.visibility = View.VISIBLE
                         }
                     }
@@ -1191,7 +1188,7 @@ class KioskCameraFragment : Fragment() {
                             appendLog("🔴 Camera B: Đã đóng.")
                             binding.tvStatusBadgeB.text = "ĐÃ ĐÓNG"
                             binding.tvStatusBadgeB.setBackgroundColor(0xFF757575.toInt())
-                            binding.tvOverlayB.text = "Camera B đã đóng"
+                            binding.tvOverlayB.text = "Camera đã đóng"
                             binding.tvOverlayB.visibility = View.VISIBLE
                             binding.faceOverlayB.clear()
                             binding.tvFaceStatusB.text = "👤 ML Kit: Camera B đã đóng"
@@ -1203,7 +1200,7 @@ class KioskCameraFragment : Fragment() {
                             appendLog("❌ Camera B Lỗi: ${msg ?: "Không xác định"}")
                             binding.tvStatusBadgeB.text = "LỖI"
                             binding.tvStatusBadgeB.setBackgroundColor(0xFFB71C1C.toInt())
-                            binding.tvOverlayB.text = "Lỗi Camera B: ${msg ?: "Không mở được stream"}"
+                            binding.tvOverlayB.text = "Lỗi camera: ${msg ?: "Không mở được stream"}"
                             binding.tvOverlayB.visibility = View.VISIBLE
                             binding.faceOverlayB.clear()
                             binding.tvFaceStatusB.text = "⚠️ ML Kit: Tạm dừng do lỗi Camera B"
@@ -1352,16 +1349,16 @@ class KioskCameraFragment : Fragment() {
                                     }
                                     if (!isSizeOk) {
                                         binding.tvFaceStatusB.text = "👤 Vui lòng lại gần camera hơn (Mặt: ${box.width()}px < ${MIN_FACE_PIXEL_SIZE}px)"
-                                        binding.tvStatusTitle.text = "Di chuyển lại gần hơn"
-                                        binding.tvStatusMessage.text = "Vui lòng đứng gần camera hơn để hệ thống nhận diện rõ khuôn mặt"
+                                        binding.tvStatusTitle.text = "Lại gần hơn"
+                                        binding.tvStatusMessage.text = "Đứng gần camera hơn"
                                     } else if (!isPoseOk) {
                                         binding.tvFaceStatusB.text = "👤 Vui lòng nhìn thẳng camera (Yaw:${yaw.toInt()}°, Pitch:${pitch.toInt()}°)"
-                                        binding.tvStatusTitle.text = "Vui lòng nhìn thẳng"
-                                        binding.tvStatusMessage.text = "Giữ đầu thẳng và nhìn trực diện vào khung camera"
+                                        binding.tvStatusTitle.text = "Nhìn thẳng"
+                                        binding.tvStatusMessage.text = "Hướng mặt vào camera"
                                     } else {
                                         binding.tvFaceStatusB.text = "👤 Vui lòng đưa khuôn mặt vào giữa khung hình"
-                                        binding.tvStatusTitle.text = "Điều chỉnh vị trí khuôn mặt"
-                                        binding.tvStatusMessage.text = "Đưa toàn bộ khuôn mặt vào giữa khung hướng dẫn"
+                                        binding.tvStatusTitle.text = "Căn giữa"
+                                        binding.tvStatusMessage.text = "Đưa mặt vào giữa khung"
                                     }
                                     if (currentUiMode == CameraUiMode.ENROLLMENT && pendingRegistrationAccount != null) {
                                         binding.tvEnrollmentProgressText.text = binding.tvStatusTitle.text.toString() + " — " + binding.tvStatusMessage.text.toString()
@@ -1376,8 +1373,8 @@ class KioskCameraFragment : Fragment() {
                                     if (now < livenessCooldownUntilMs) {
                                         val remainingSec = Math.ceil((livenessCooldownUntilMs - now) / 1000.0).toInt().coerceAtLeast(1)
                                         setVerificationState(VerificationState.LIVENESS_FAILED)
-                                        binding.tvStatusTitle.text = "Vui lòng nhìn thẳng và giữ yên"
-                                        binding.tvStatusMessage.text = "Hệ thống đang chuẩn bị lại cảm biến (${remainingSec}s)..."
+                                        binding.tvStatusTitle.text = "Vui lòng thử lại"
+                                        binding.tvStatusMessage.text = "Đang đặt lại... (${remainingSec}s)"
                                         binding.tvFaceStatusB.text = "⏳ Cooldown an ninh: Chờ ${remainingSec}s trước khi quét tiếp"
                                         if (ctx != null) {
                                             binding.faceOverlayB.setHighlightColor(ContextCompat.getColor(ctx, R.color.status_warning))
@@ -1390,8 +1387,8 @@ class KioskCameraFragment : Fragment() {
                                         if (now - lastLivenessSampleTimestamp >= LIVENESS_SAMPLE_INTERVAL_MS) {
                                             lastLivenessSampleTimestamp = now
                                             setVerificationState(VerificationState.CHECKING_LIVENESS)
-                                            binding.tvStatusTitle.text = "Kiểm tra độ sống khuôn mặt..."
-                                            binding.tvStatusMessage.text = "Vui lòng giữ nguyên khuôn mặt (${livenessPassStreak + 1}/$REQUIRED_LIVENESS_FRAMES)..."
+                                            binding.tvStatusTitle.text = "Đang kiểm tra..."
+                                            binding.tvStatusMessage.text = "Giữ yên (${livenessPassStreak + 1}/$REQUIRED_LIVENESS_FRAMES)..."
 
                                             val fas = antiSpoofingEngine
                                             if (fas != null && fas.isModelReady()) {
@@ -1448,8 +1445,8 @@ class KioskCameraFragment : Fragment() {
                                                     appendLog("❌ [SPOOF_REJECTED] Lần $consecutiveSpoofFailures: ${liveness.rejectionReason} -> Cooldown ${cooldownMs / 1000}s (Track #${trackId ?: "N/A"})")
 
                                                     setVerificationState(VerificationState.LIVENESS_FAILED)
-                                                    binding.tvStatusTitle.text = "Vui lòng nhìn thẳng và giữ yên"
-                                                    binding.tvStatusMessage.text = "Hệ thống đang chuẩn bị lại (${cooldownMs / 1000}s)..."
+                                                    binding.tvStatusTitle.text = "Vui lòng thử lại"
+                                                    binding.tvStatusMessage.text = "Đang đặt lại... (${cooldownMs / 1000}s)"
                                                     if (ctx != null) {
                                                         binding.faceOverlayB.setHighlightColor(ContextCompat.getColor(ctx, R.color.status_error))
                                                     }
@@ -1480,14 +1477,14 @@ class KioskCameraFragment : Fragment() {
                                                     appendLog("📸 [ĐĂNG KÝ] Đã chụp mẫu $count/$REQUIRED_ENROLLMENT_SAMPLES cho ${enrollAcc.displayName}")
                                                     binding.tvFaceStatusB.text = "📸 Đang quét mẫu: $count/$REQUIRED_ENROLLMENT_SAMPLES..."
                                                     binding.progressEnrollment.progress = count.coerceIn(0, REQUIRED_ENROLLMENT_SAMPLES)
-                                                    binding.tvEnrollmentProgressText.text = "Đang thu thập mẫu khuôn mặt: $count/$REQUIRED_ENROLLMENT_SAMPLES..."
+                                                    binding.tvEnrollmentProgressText.text = "Mẫu: $count/$REQUIRED_ENROLLMENT_SAMPLES"
 
                                                     if (count >= REQUIRED_ENROLLMENT_SAMPLES) {
                                                         cancelEnrollmentTimeout()
                                                         val finalEmbedding = UserFaceRepository.computeNormalizedAverageEmbedding(enrollmentSamples)
                                                         pendingRegistrationAccount = null
                                                         enrollmentSamples.clear()
-                                                        binding.tvEnrollmentProgressText.text = "Đã thu thập đủ $REQUIRED_ENROLLMENT_SAMPLES/$REQUIRED_ENROLLMENT_SAMPLES mẫu — Đang lưu..."
+                                                        binding.tvEnrollmentProgressText.text = "Đang lưu... ($REQUIRED_ENROLLMENT_SAMPLES/$REQUIRED_ENROLLMENT_SAMPLES)"
                                                         val currentCtx = context
                                                         if (currentCtx != null) {
                                                             completeAccountRegistration(currentCtx, enrollAcc, finalEmbedding)
@@ -1555,7 +1552,7 @@ class KioskCameraFragment : Fragment() {
             containerList.removeAllViews()
             if (accounts.isEmpty()) {
                 val emptyTv = TextView(ctx).apply {
-                    text = "Không tìm thấy tài khoản nào khớp từ khóa"
+                    text = "Không tìm thấy"
                     setTextColor(ContextCompat.getColor(ctx, R.color.text_muted))
                     setPadding(16, 16, 16, 16)
                     textSize = 12f
@@ -1644,7 +1641,7 @@ class KioskCameraFragment : Fragment() {
                 dialog.dismiss()
                 startMultiSampleEnrollment(ctx, acc)
             } else {
-                Toast.makeText(ctx, "Vui lòng chọn một tài khoản từ danh sách!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Chưa chọn tài khoản", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -1670,10 +1667,10 @@ class KioskCameraFragment : Fragment() {
                 "Vai trò: ${account.role.displayName}"
             }
             binding.progressEnrollment.progress = 0
-            binding.tvEnrollmentProgressText.text = "Vui lòng nhìn thẳng vào camera để thu thập 0/$REQUIRED_ENROLLMENT_SAMPLES mẫu..."
+            binding.tvEnrollmentProgressText.text = "Nhìn thẳng để lấy 0/$REQUIRED_ENROLLMENT_SAMPLES mẫu..."
         }
         appendLog("📸 [ĐĂNG KÝ] Bắt đầu quét $REQUIRED_ENROLLMENT_SAMPLES mẫu khuôn mặt chuẩn cho: ${account.displayName} (${account.accountId}). Vui lòng nhìn thẳng camera...")
-        Toast.makeText(ctx, "Vui lòng nhìn thẳng camera để quét $REQUIRED_ENROLLMENT_SAMPLES mẫu...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Nhìn thẳng để lấy $REQUIRED_ENROLLMENT_SAMPLES mẫu", Toast.LENGTH_SHORT).show()
 
         val timeoutRunnable = Runnable {
             if (pendingRegistrationAccount?.accountId == account.accountId) {
@@ -1690,10 +1687,10 @@ class KioskCameraFragment : Fragment() {
                     enrollmentSamples.clear()
                     if (_binding != null) {
                         binding.progressEnrollment.progress = 0
-                        binding.tvEnrollmentProgressText.text = "Chưa thu được mẫu đạt chuẩn. Vui lòng nhấn chọn lại tài khoản để thử lại."
+                        binding.tvEnrollmentProgressText.text = "Chưa lấy được mẫu. Thử lại."
                     }
                     appendLog("❌ [ĐĂNG KÝ] Hết thời gian: Không thu nhận được mẫu khuôn mặt đạt chuẩn.")
-                    Toast.makeText(ctx, "Hủy đăng ký: Khuôn mặt chưa đạt chuẩn", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Chưa lấy được mẫu", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1710,15 +1707,15 @@ class KioskCameraFragment : Fragment() {
         val existingFace = UserFaceRepository.findUserByStudentId(account.accountId)
         if (existingFace != null) {
             AlertDialog.Builder(ctx)
-                .setTitle("⚠️ Tài Khoản Đã Đăng Ký Khuôn Mặt")
-                .setMessage("Tài khoản ${account.displayName} (${account.accountId}) đã có dữ liệu khuôn mặt!\nBạn có muốn CẬP NHẬT LẠI khuôn mặt mới không?")
-                .setPositiveButton("Cập nhật mới") { _, _ ->
+                .setTitle("Đã có dữ liệu khuôn mặt")
+                .setMessage("${account.displayName} (${account.accountId}) đã có mẫu. Cập nhật mẫu mới?")
+                .setPositiveButton("Cập nhật") { _, _ ->
                     val updatedUser = UserFaceModel(account.accountId, account.displayName, embedding)
                     UserFaceRepository.updateStudentFace(ctx, updatedUser)
                     appendLog("🔄 Đã cập nhật lại mẫu khuôn mặt (Trung bình 3 khung hình) cho: ${account.displayName} (${account.accountId})")
-                    Toast.makeText(ctx, "✅ Đã cập nhật khuôn mặt cho ${account.displayName}!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Đã cập nhật mẫu cho ${account.displayName}", Toast.LENGTH_SHORT).show()
                     if (_binding != null) {
-                        binding.tvEnrollmentProgressText.text = "✅ Đã cập nhật khuôn mặt cho ${account.displayName} (${account.accountId})."
+                        binding.tvEnrollmentProgressText.text = "Đã cập nhật mẫu: ${account.displayName} (${account.accountId})"
                     }
                     updateRecognitionStatusUI()
                 }
@@ -1736,24 +1733,24 @@ class KioskCameraFragment : Fragment() {
             val percentStr = String.format(Locale.getDefault(), "%.1f%%", similarity * 100)
 
             AlertDialog.Builder(ctx)
-                .setTitle("🚨 Cảnh Báo Trùng Khuôn Mặt")
-                .setMessage("Khuôn mặt này trùng khớp $percentStr với '${dupName}' (${dupUser.studentId}) đã đăng ký!\nBạn muốn xử lý thế nào?")
+                .setTitle("Trùng khuôn mặt")
+                .setMessage("Trùng $percentStr với '$dupName' (${dupUser.studentId}). Chọn thao tác:")
                 .setPositiveButton("Cập nhật cho '$dupName'") { _, _ ->
                     val updatedUser = UserFaceModel(dupUser.studentId, dupName, embedding)
                     UserFaceRepository.updateStudentFace(ctx, updatedUser)
                     appendLog("🔄 Đã cập nhật khuôn mặt cho tài khoản cũ: $dupName (${dupUser.studentId})")
-                    Toast.makeText(ctx, "✅ Đã cập nhật khuôn mặt cho $dupName!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Đã cập nhật mẫu cho $dupName", Toast.LENGTH_SHORT).show()
                     if (_binding != null) {
-                        binding.tvEnrollmentProgressText.text = "✅ Đã cập nhật khuôn mặt cho $dupName (${dupUser.studentId})."
+                        binding.tvEnrollmentProgressText.text = "Đã cập nhật mẫu: $dupName (${dupUser.studentId})"
                     }
                     updateRecognitionStatusUI()
                 }
-                .setNeutralButton("Vẫn liên kết cho '${account.displayName}'") { _, _ ->
+                .setNeutralButton("Lưu cho '${account.displayName}'") { _, _ ->
                     val registeredUser = UserFaceRepository.registerStudentFace(ctx, account.accountId, account.displayName, embedding)
                     appendLog("✅ Đã liên kết khuôn mặt (Trung bình 3 khung hình) cho: ${registeredUser.name} (${registeredUser.studentId})")
-                    Toast.makeText(ctx, "✅ Đã đăng ký khuôn mặt cho ${registeredUser.name}!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Đã lưu mẫu cho ${registeredUser.name}", Toast.LENGTH_SHORT).show()
                     if (_binding != null) {
-                        binding.tvEnrollmentProgressText.text = "✅ Đã lưu mẫu khuôn mặt cho ${registeredUser.name} (${registeredUser.studentId})."
+                        binding.tvEnrollmentProgressText.text = "Đã lưu mẫu: ${registeredUser.name} (${registeredUser.studentId})"
                     }
                     updateRecognitionStatusUI()
                 }
@@ -1765,9 +1762,9 @@ class KioskCameraFragment : Fragment() {
         // 3. Normal registration
         val registeredUser = UserFaceRepository.registerStudentFace(ctx, account.accountId, account.displayName, embedding)
         appendLog("✅ Đã đăng ký khuôn mặt thành công (Mẫu trung bình 3 khung hình): ${registeredUser.name} (${registeredUser.studentId}) [${account.role.displayName}]")
-        Toast.makeText(ctx, "✅ Đã đăng ký khuôn mặt cho ${registeredUser.name}!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Đã lưu mẫu cho ${registeredUser.name}", Toast.LENGTH_SHORT).show()
         if (_binding != null) {
-            binding.tvEnrollmentProgressText.text = "✅ Đã lưu mẫu khuôn mặt cho ${registeredUser.name} (${registeredUser.studentId})."
+            binding.tvEnrollmentProgressText.text = "Đã lưu mẫu: ${registeredUser.name} (${registeredUser.studentId})"
         }
         updateRecognitionStatusUI()
     }
@@ -1917,7 +1914,7 @@ class KioskCameraFragment : Fragment() {
                     }
 
                     appendLog("⛔ [RBAC] TỪ CHỐI TRUY CẬP: Tài khoản ${account.displayName} (${account.accountId}) đang ở trạng thái ${account.status.description}")
-                    val resultText = "⛔ TÀI KHOẢN BỊ VÔ HIỆU HÓA!\n${account.displayName} (${account.accountId})\nVui lòng liên hệ ban quản trị Kiosk để được hỗ trợ."
+                    val resultText = "⛔ TÀI KHOẢN BỊ KHÓA\n${account.displayName} (${account.accountId})"
                     binding.tvRecognitionResultB.text = resultText
                     binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
                     setVerificationState(VerificationState.ACCOUNT_DISABLED, account)
@@ -2007,9 +2004,9 @@ class KioskCameraFragment : Fragment() {
         }
 
         AlertDialog.Builder(ctx)
-            .setTitle("Xác nhận xóa dữ liệu khuôn mặt")
-            .setMessage("Bạn có chắc chắn muốn xóa toàn bộ $count mẫu khuôn mặt đã đăng ký? Thao tác này không thể hoàn tác.")
-            .setPositiveButton("Xóa toàn bộ") { _, _ ->
+            .setTitle("Xóa dữ liệu")
+            .setMessage("Xóa toàn bộ $count mẫu khuôn mặt?")
+            .setPositiveButton("Xóa") { _, _ ->
                 UserFaceRepository.clearAllUsers(ctx)
                 isAutoVerificationEnabled = false
                 binding.btnVerifyFaceB.text = "🔍 So khớp"
@@ -2062,7 +2059,7 @@ class KioskCameraFragment : Fragment() {
             } else {
                 "Vai trò: ${account.role.displayName}"
             }
-            tvStatus.text = "TRẠNG THÁI: ${account.status.description.uppercase()}"
+            tvStatus.text = account.status.description.uppercase()
 
             val dialog = AlertDialog.Builder(ctx)
                 .setView(dialogView)

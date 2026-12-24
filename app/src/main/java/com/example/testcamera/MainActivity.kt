@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
     ) { permissions ->
         val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
         if (!cameraGranted) {
-            Toast.makeText(this, "Cần cấp quyền CAMERA để ứng dụng truy cập camera Kiosk!", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Cần quyền camera", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -60,7 +60,7 @@ class MainActivity : AppCompatActivity() {
                     if (granted && device != null) {
                         fragment?.onUsbPermissionGranted(device)
                     } else if (device != null) {
-                        Toast.makeText(this@MainActivity, "Cần cấp quyền kết nối thiết bị camera Kiosk để tiếp tục.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Cần quyền USB camera", Toast.LENGTH_SHORT).show()
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
@@ -189,13 +189,13 @@ class MainActivity : AppCompatActivity() {
         if (sessionExpiryWarningDialog?.isShowing == true) return
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Phiên làm việc sắp kết thúc")
-            .setMessage("Phiên làm việc sẽ tự động kết thúc sau ${KioskSessionManager.EXPIRY_WARNING_THRESHOLD_SECONDS} giây do không có thao tác. Bạn có muốn tiếp tục không?")
+            .setTitle("Sắp hết phiên")
+            .setMessage("Tự thoát sau ${KioskSessionManager.EXPIRY_WARNING_THRESHOLD_SECONDS}s. Tiếp tục?")
             .setCancelable(false)
-            .setPositiveButton("Tiếp tục phiên") { _, _ ->
+            .setPositiveButton("Tiếp tục") { _, _ ->
                 KioskSessionManager.touchInactivity()
             }
-            .setNegativeButton("Kết thúc ngay") { _, _ ->
+            .setNegativeButton("Thoát") { _, _ ->
                 KioskSessionManager.endSession()
                 navigateToHome()
             }

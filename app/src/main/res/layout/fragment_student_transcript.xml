@@ -32,19 +32,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="BẢNG ĐIỂM HỌC PHẦN SINH VIÊN"
+                android:text="BẢNG ĐIỂM"
                 android:textColor="@color/white"
                 android:textSize="17sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.03" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ĐẠI HỌC BÁCH KHOA HÀ NỘI • CỔNG TRA CỨU ĐIỂM"
-                android:textColor="@color/hust_gold"
-                android:textSize="11sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <Button
@@ -54,7 +46,7 @@
             android:layout_height="44dp"
             android:backgroundTint="#40FFFFFF"
             android:textColor="@color/white"
-            android:text="🚪  Kết thúc phiên"
+            android:text="Thoát"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -206,7 +198,7 @@
                     android:layout_width="130dp"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="Điểm học phần"
+                    android:text="Điểm"
                     android:textColor="@color/white"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -241,7 +233,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CHƯA CÓ DỮ LIỆU BẢNG ĐIỂM HỌC PHẦN"
+                    android:text="Chưa có dữ liệu điểm"
                     android:textColor="@color/hust_red_dark"
                     android:textSize="16sp"
                     android:textStyle="bold"
@@ -250,7 +242,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Sinh viên hiện chưa có dữ liệu điểm học phần trong hệ thống đào tạo.\nVui lòng kiểm tra lại sau hoặc liên hệ Phòng Đào tạo."
+                    android:text="Hiện chưa có điểm học phần."
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textAlignment="center"
@@ -258,16 +250,6 @@
             </LinearLayout>
 
         </LinearLayout>
-
-        <!-- Disclaimer Note -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="* Thông tin hiển thị tại Kiosk chỉ phục vụ mục đích tra cứu nhanh cho sinh viên."
-            android:textColor="@color/text_muted"
-            android:textSize="11sp"
-            android:paddingTop="6dp"
-            android:paddingBottom="4dp" />
 
     </LinearLayout>
 
@@ -290,7 +272,7 @@
             android:layout_marginEnd="12dp"
             android:background="@drawable/btn_hust_primary"
             android:backgroundTint="@null"
-            android:text="◀  Quay lại Trang cá nhân"
+            android:text="◀  Quay lại"
             android:textColor="@color/white"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -302,7 +284,7 @@
             android:paddingHorizontal="20dp"
             android:background="@drawable/btn_end_session"
             android:backgroundTint="@null"
-            android:text="🚪  Kết thúc phiên"
+            android:text="Thoát"
             android:textColor="@color/white"
             android:textSize="14sp"
             android:textStyle="bold" />

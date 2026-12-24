@@ -35,7 +35,7 @@
                 android:id="@+id/tvAdminHeaderTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="BẢNG ĐIỀU KHIỂN QUẢN TRỊ VIÊN"
+                android:text="QUẢN TRỊ HỆ THỐNG"
                 android:textColor="@color/white"
                 android:textSize="18sp"
                 android:textStyle="bold"
@@ -45,7 +45,7 @@
                 android:id="@+id/tvAdminSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Smart Kiosk HUST • Hệ thống Quản trị &amp; Chẩn đoán"
+                android:text="Smart Kiosk"
                 android:textColor="#E0E0E0"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -136,7 +136,7 @@
                     android:background="@drawable/badge_status_bg"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    android:text="Phiên hoạt động: 90s"
+                    android:text="Phiên: 90s"
                     android:textColor="@color/status_info"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -146,7 +146,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="THỐNG KÊ HỆ THỐNG KIOSK"
+                android:text="THỐNG KÊ"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -188,7 +188,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Đã đăng ký sinh trắc học"
+                        android:text="Đã đăng ký"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -224,7 +224,7 @@
                         android:id="@+id/tvStatRolesBreakdown"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sinh viên • Quản trị • Kỹ thuật"
+                        android:text="SV • Admin • Tech"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -259,7 +259,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Đang tạm dừng truy cập"
+                        android:text="Đang khóa"
                         android:textColor="@color/text_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -269,7 +269,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CÔNG CỤ QUẢN TRỊ &amp; CHẨN ĐOÁN KỸ THUẬT"
+                android:text="CÔNG CỤ"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -311,7 +311,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Chẩn đoán Dual Camera"
+                            android:text="Chẩn đoán camera"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -319,7 +319,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="UVC Thermal, RGB &amp; FPS"
+                            android:text="IR, RGB &amp; FPS"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -355,7 +355,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Đăng ký Khuôn mặt"
+                            android:text="Đăng ký khuôn mặt"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -363,7 +363,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Liên kết Admin / SV"
+                            android:text="Thêm mẫu mới"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -390,7 +390,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Khóa màn hình Kiosk (Lock Task Mode)"
+                        android:text="Khóa màn hình"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -400,7 +400,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingTop="4dp"
-                        android:text="🔓 Chưa khóa OS (Đang bật chặn nút Back &amp; Immersive)"
+                        android:text="🔓 Chưa khóa"
                         android:textColor="@color/status_warning"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -410,7 +410,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingTop="2dp"
-                        android:text="Chưa kích hoạt Device Owner — bật sẽ dùng Screen Pinning của Android."
+                        android:text="Dùng Screen Pinning."
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -422,7 +422,7 @@
                     android:background="@drawable/btn_hust_primary"
                     android:backgroundTint="@null"
                     android:paddingHorizontal="16dp"
-                    android:text="Bật khóa Kiosk"
+                    android:text="Bật khóa"
                     android:textColor="@color/white"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -448,7 +448,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bảo mật &amp; Mã PIN Quản trị viên"
+                        android:text="Mã PIN quản trị"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -458,7 +458,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingTop="4dp"
-                        android:text="Đang dùng mã PIN mặc định (khuyến nghị đổi ngay)"
+                        android:text="Đang dùng PIN mặc định"
                         android:textColor="@color/status_warning"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -470,7 +470,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/btn_hust_outline"
                     android:paddingHorizontal="16dp"
-                    android:text="Đổi mật khẩu"
+                    android:text="Đổi PIN"
                     android:textAllCaps="false"
                     android:textColor="@color/hust_red"
                     android:textSize="12sp"
@@ -490,7 +490,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="DANH SÁCH TÀI KHOẢN &amp; PHÂN QUYỀN HỆ THỐNG"
+                    android:text="DANH SÁCH TÀI KHOẢN"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -498,7 +498,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Chạm vào trạng thái để khóa hoặc mở khóa tài khoản"
+                    android:text="Chạm để đổi trạng thái"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

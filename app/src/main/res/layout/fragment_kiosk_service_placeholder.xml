@@ -32,17 +32,9 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CỔNG DỊCH VỤ SINH VIÊN"
+                android:text="DỊCH VỤ"
                 android:textColor="@color/white"
                 android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ĐẠI HỌC BÁCH KHOA HÀ NỘI"
-                android:textColor="@color/hust_gold"
-                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -53,7 +45,7 @@
             android:layout_height="44dp"
             android:backgroundTint="#40FFFFFF"
             android:textColor="@color/white"
-            android:text="🚪  Kết thúc phiên"
+            android:text="Thoát"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -82,7 +74,7 @@
                 android:id="@+id/tvServiceName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="DỊCH VỤ SINH VIÊN"
+                android:text="DỊCH VỤ"
                 android:textColor="@color/hust_red"
                 android:textSize="22sp"
                 android:textStyle="bold"
@@ -122,7 +114,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="DỊCH VỤ HIỆN CHƯA KÍCH HOẠT TẠI KIOSK NÀY"
+                    android:text="CHỨC NĂNG CHƯA HỖ TRỢ"
                     android:textColor="@color/hust_red_dark"
                     android:textSize="15sp"
                     android:textStyle="bold"
@@ -132,7 +124,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Vui lòng liên hệ Phòng Đào tạo hoặc truy cập Cổng thông tin sinh viên trực tuyến để thực hiện thủ tục này."
+                    android:text="Tính năng này chưa được triển khai."
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textAlignment="center"
@@ -146,7 +138,7 @@
                 android:layout_height="56dp"
                 android:background="@drawable/btn_hust_primary"
                 android:backgroundTint="@null"
-                android:text="◀  Quay lại Trang cá nhân"
+                android:text="◀  Quay lại"
                 android:textColor="@color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />

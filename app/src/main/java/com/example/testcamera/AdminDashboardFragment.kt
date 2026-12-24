@@ -47,7 +47,7 @@ class AdminDashboardFragment : Fragment() {
 
         val account = KioskSessionManager.currentAccount
         if (account == null || (!account.isAdmin() && !account.isTechnician())) {
-            Toast.makeText(context, "Truy cập bị từ chối: Yêu cầu quyền Quản trị viên!", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Cần quyền Quản trị", Toast.LENGTH_LONG).show()
             (activity as? MainActivity)?.navigateToHome()
             return
         }
@@ -65,11 +65,11 @@ class AdminDashboardFragment : Fragment() {
         val tvId = view.findViewById<TextView>(R.id.tvAdminAccountId)
 
         if (account.isAdmin()) {
-            tvHeaderTitle?.text = "BẢNG ĐIỀU KHIỂN QUẢN TRỊ VIÊN (ADMIN)"
+            tvHeaderTitle?.text = "QUẢN TRỊ HỆ THỐNG"
             tvRoleBadge?.text = "🛡️ ADMIN"
             tvRoleBadge?.setTextColor(ContextCompat.getColor(requireContext(), R.color.hust_gold))
         } else {
-            tvHeaderTitle?.text = "BẢNG ĐIỀU KHIỂN KỸ THUẬT VIÊN"
+            tvHeaderTitle?.text = "KỸ THUẬT HỆ THỐNG"
             tvRoleBadge?.text = "⚙️ TECHNICIAN"
             tvRoleBadge?.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_info))
         }
@@ -115,7 +115,7 @@ class AdminDashboardFragment : Fragment() {
             } else {
                 val started = mainActivity.enableKioskScreenLock()
                 if (!started) {
-                    Toast.makeText(mainActivity, "Không thể bật khóa màn hình Kiosk trên thiết bị này.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(mainActivity, "Không thể bật khóa màn hình", Toast.LENGTH_SHORT).show()
                     updateKioskLockCard(view)
                 } else {
                     awaitLockTaskTransition(view, expectLocked = true)
@@ -127,7 +127,7 @@ class AdminDashboardFragment : Fragment() {
         view.findViewById<Button>(R.id.btnChangeAdminPin)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
             if (!KioskSessionManager.isSessionActive || !KioskSessionManager.isAdmin()) {
-                Toast.makeText(context, "Chỉ Quản trị viên mới có quyền đổi mật khẩu Admin!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Chỉ Quản trị viên được đổi PIN", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             showChangeAdminPinDialog(view)
@@ -138,7 +138,7 @@ class AdminDashboardFragment : Fragment() {
         KioskSessionManager.setOnCountdownTickListener { seconds ->
             activity?.runOnUiThread {
                 if (isAdded) {
-                    tvSessionTimer?.text = "Phiên hoạt động: ${seconds}s"
+                    tvSessionTimer?.text = "Phiên: ${seconds}s"
                 }
             }
         }
@@ -164,7 +164,7 @@ class AdminDashboardFragment : Fragment() {
             KioskSessionManager.setOnCountdownTickListener { seconds ->
                 activity?.runOnUiThread {
                     if (isAdded) {
-                        tvSessionTimer?.text = "Phiên hoạt động: ${seconds}s"
+                        tvSessionTimer?.text = "Phiên: ${seconds}s"
                     }
                 }
             }
@@ -264,11 +264,11 @@ class AdminDashboardFragment : Fragment() {
                     val actionName = if (newStatus == AccountStatus.DISABLED) "vô hiệu hóa" else "kích hoạt lại"
 
                     AlertDialog.Builder(ctx)
-                        .setTitle("Xác nhận thay đổi trạng thái")
-                        .setMessage("Bạn có chắc chắn muốn $actionName tài khoản '${acc.displayName}' (${acc.accountId}) không?")
+                        .setTitle("Đổi trạng thái")
+                        .setMessage("Xác nhận $actionName '${acc.displayName}' (${acc.accountId})?")
                         .setPositiveButton("Đồng ý") { _, _ ->
                             AccountRepository.updateAccountStatus(acc.accountId, newStatus)
-                            Toast.makeText(ctx, "Đã cập nhật trạng thái: ${newStatus.description}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, "Đã cập nhật: ${newStatus.description}", Toast.LENGTH_SHORT).show()
                             refreshDashboard(rootView)
                         }
                         .setNegativeButton("Hủy", null)
@@ -300,7 +300,7 @@ class AdminDashboardFragment : Fragment() {
             updateKioskLockCard(rootView)
             Toast.makeText(
                 ctx,
-                if (expectLocked) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                if (expectLocked) "✅ Đã bật khóa màn hình" else "🔓 Đã tắt khóa màn hình",
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -310,7 +310,7 @@ class AdminDashboardFragment : Fragment() {
         expectedLockStateAfterTransition = expectLocked
         btnToggle?.isEnabled = false
         btnToggle?.text = if (expectLocked) "Đang bật..." else "Đang tắt..."
-        tvStatus?.text = if (expectLocked) "⏳ Đang chờ hệ thống xác nhận khóa Kiosk..." else "⏳ Đang mở khóa Kiosk..."
+        tvStatus?.text = if (expectLocked) "⏳ Đang bật khóa..." else "⏳ Đang tắt khóa..."
         tvStatus?.setTextColor(ContextCompat.getColor(ctx, R.color.status_info))
 
         var attempts = 0
@@ -332,7 +332,7 @@ class AdminDashboardFragment : Fragment() {
                     updateKioskLockCard(rootView)
                     Toast.makeText(
                         currentCtx,
-                        if (expectLocked) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                        if (expectLocked) "✅ Đã bật khóa màn hình" else "🔓 Đã tắt khóa màn hình",
                         Toast.LENGTH_SHORT
                     ).show()
                     return
@@ -345,7 +345,7 @@ class AdminDashboardFragment : Fragment() {
                     updateKioskLockCard(rootView)
                     Toast.makeText(
                         currentCtx,
-                        if (expectLocked) "⚠️ Khóa màn hình chưa được bật (đã hủy hoặc hệ thống từ chối)." else "⚠️ Không thể tắt khóa màn hình Kiosk.",
+                        if (expectLocked) "Chưa bật được khóa màn hình" else "Không tắt được khóa màn hình",
                         Toast.LENGTH_SHORT
                     ).show()
                     return
@@ -369,26 +369,26 @@ class AdminDashboardFragment : Fragment() {
 
         when (lockStatus) {
             KioskLockStatus.LOCK_TASK_DEVICE_OWNER -> {
-                tvStatus.text = "🔒 Đang khóa toàn phần (Device Owner)"
+                tvStatus.text = "🔒 Đã khóa (Device Owner)"
                 tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
-                btnToggle.text = "Mở khóa Kiosk"
+                btnToggle.text = "Mở khóa"
             }
             KioskLockStatus.LOCK_TASK_PINNED -> {
-                tvStatus.text = "📌 Đang ghim màn hình (Screen Pinning)"
+                tvStatus.text = "📌 Đã ghim màn hình"
                 tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
-                btnToggle.text = "Mở khóa Kiosk"
+                btnToggle.text = "Mở khóa"
             }
             KioskLockStatus.UNLOCKED -> {
-                tvStatus.text = "🔓 Chưa khóa OS (Đang bật chặn nút Back & Immersive)"
+                tvStatus.text = "🔓 Chưa khóa"
                 tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning))
-                btnToggle.text = "Bật khóa Kiosk"
+                btnToggle.text = "Bật khóa"
             }
         }
 
         tvHint.text = if (isOwner) {
-            "Device Owner đã kích hoạt — khóa im lặng, chặn Home, Recents và thanh thông báo."
+            "Đã bật Device Owner."
         } else {
-            "Chưa kích hoạt Device Owner — đang dùng Screen Pinning của Android (hoặc cấp quyền qua adb dpm)."
+            "Dùng Screen Pinning."
         }
     }
 
@@ -404,7 +404,7 @@ class AdminDashboardFragment : Fragment() {
                     rootView.findViewById<Button>(R.id.btnToggleKioskLock)?.isEnabled = true
                     Toast.makeText(
                         ctx,
-                        if (expectedState) "✅ Đã kích hoạt khóa màn hình Kiosk." else "🔓 Đã tắt khóa màn hình Kiosk.",
+                        if (expectedState) "✅ Đã bật khóa màn hình" else "🔓 Đã tắt khóa màn hình",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -423,10 +423,10 @@ class AdminDashboardFragment : Fragment() {
         btnChange.alpha = if (isAdmin) 1.0f else 0.5f
 
         if (AdminPinManager.hasCustomPin(ctx)) {
-            tvStatus.text = "✅ Đã thiết lập mã PIN tùy chỉnh (lưu mã hóa SHA-256)"
+            tvStatus.text = "Đã đổi mã PIN"
             tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
         } else {
-            tvStatus.text = "⚠️ Đang dùng mã PIN mặc định (khuyến nghị đổi ngay)"
+            tvStatus.text = "Đang dùng PIN mặc định"
             tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning))
         }
     }
@@ -439,9 +439,9 @@ class AdminDashboardFragment : Fragment() {
         val etConfirmPin = dialogView.findViewById<EditText>(R.id.etConfirmAdminPin)
 
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Đổi mật khẩu (PIN) Quản trị")
+            .setTitle("Đổi mã PIN")
             .setView(dialogView)
-            .setPositiveButton("Lưu mật khẩu", null)
+            .setPositiveButton("Lưu", null)
             .setNegativeButton("Hủy") { _, _ ->
                 KioskSessionManager.touchInactivity()
             }
@@ -461,7 +461,7 @@ class AdminDashboardFragment : Fragment() {
 
                 when (AdminPinManager.changePin(ctx, currentPin, newPin, confirmPin)) {
                     PinChangeValidationResult.SUCCESS -> {
-                        Toast.makeText(ctx, "✅ Đã đổi mã PIN Quản trị viên thành công.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Đã đổi mã PIN", Toast.LENGTH_SHORT).show()
                         updateAdminPinStatusCard(rootView)
                         dialog.dismiss()
                     }
