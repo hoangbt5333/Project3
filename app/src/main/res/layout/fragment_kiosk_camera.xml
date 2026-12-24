@@ -720,6 +720,17 @@
                         android:textColor="#FFEB3B"
                         android:textSize="11sp" />
 
+                    <Button
+                        android:id="@+id/btnToggleFrTestBypassLiveness"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="4dp"
+                        android:text="🧪 Bỏ qua Liveness (Test FR): TẮT"
+                        android:textColor="#FFAB40"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+
                     <!-- Benchmark & Evaluation Section (Stage 5) -->
                     <LinearLayout
                         android:id="@+id/layoutBenchmarkSection"

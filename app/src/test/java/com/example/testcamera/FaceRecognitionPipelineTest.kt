@@ -251,4 +251,61 @@ class FaceRecognitionPipelineTest {
 
         UserFaceRepository.clearUsersForTesting()
     }
+
+    @Test
+    fun testMultiUserDoesNotLowerEffectiveThreshold() {
+        UserFaceRepository.clearUsersForTesting()
+
+        val embA = generateSimulatedFaceEmbedding(1001L)
+        val embB = generateSimulatedFaceEmbedding(3003L)
+        val embOther = generateSimulatedFaceEmbedding(2002L)
+        UserFaceRepository.addUserForTesting(UserFaceModel("20231001", "Sinh viên A", embA))
+        UserFaceRepository.addUserForTesting(UserFaceModel("20231002", "Sinh viên B", embB))
+
+        val dot = UserFaceRepository.calculateCosineSimilarity(embOther, embA)
+        val orthogonal = FloatArray(192) { i -> embOther[i] - dot * embA[i] }
+        l2Normalize(orthogonal)
+
+        val targetSim = 0.73f
+        val orthoWeight = sqrt((1f - targetSim * targetSim).toDouble()).toFloat()
+        val borderlineStranger = FloatArray(192) { i -> targetSim * embA[i] + orthoWeight * orthogonal[i] }
+        l2Normalize(borderlineStranger)
+
+        val eval = UserFaceRepository.evaluateMatch(borderlineStranger)
+        assertNull("Multi-user DB must still reject borderline unregistered face (0.73 < 0.78)", eval.matchResult)
+        assertEquals("BELOW_THRESHOLD", eval.rejectionReason)
+        assertEquals("20231001", eval.rawTop1User?.studentId)
+        assertEquals(targetSim, eval.rawTop1Similarity, 0.01f)
+        assertEquals(2, eval.dbSize)
+        assertEquals(UserFaceRepository.DEFAULT_MATCH_THRESHOLD, eval.effectiveThreshold, 1e-4f)
+
+        UserFaceRepository.clearUsersForTesting()
+    }
+
+    @Test
+    fun testEvaluateMatchReturnsRawScoresOnLowMarginRejection() {
+        UserFaceRepository.clearUsersForTesting()
+
+        val embA = generateSimulatedFaceEmbedding(101L)
+        val embB = generateSimulatedFaceEmbedding(202L)
+        UserFaceRepository.addUserForTesting(UserFaceModel("20231001", "Sinh viên A", embA))
+        UserFaceRepository.addUserForTesting(UserFaceModel("20231002", "Sinh viên B", embB))
+
+        val halfway = FloatArray(192) { i -> (embA[i] + embB[i]) / 2f }
+        l2Normalize(halfway)
+        val simA = UserFaceRepository.calculateCosineSimilarity(halfway, embA)
+        val simB = UserFaceRepository.calculateCosineSimilarity(halfway, embB)
+        val lowThreshold = minOf(simA, simB) - 0.05f
+
+        val eval = UserFaceRepository.evaluateMatch(halfway, threshold = lowThreshold, minMargin = 0.08f)
+        assertNull(eval.matchResult)
+        assertEquals("LOW_MARGIN", eval.rejectionReason)
+        assertNotNull(eval.rawTop1User)
+        assertNotNull(eval.rawTop2User)
+        assertEquals(maxOf(simA, simB), eval.rawTop1Similarity, 1e-4f)
+        assertEquals(minOf(simA, simB), eval.rawTop2Similarity, 1e-4f)
+        assertEquals(kotlin.math.abs(simA - simB), eval.margin, 1e-4f)
+
+        UserFaceRepository.clearUsersForTesting()
+    }
 }

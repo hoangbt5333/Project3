@@ -1,6 +1,7 @@
 package com.example.testcamera
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Rect
 import android.hardware.usb.UsbDevice
@@ -151,6 +152,27 @@ class KioskCameraFragment : Fragment() {
     private var consecutiveSpoofFailures = 0
     private var livenessCooldownUntilMs = 0L
     private var latestLivenessResult: LivenessResult? = null
+    // Debug-only bypass strictly scoped to TECH_DIAGNOSTICS for testing FaceNet with phone photos.
+    private var isBypassLivenessForFrTest = false
+
+    private fun isDebuggableBuild(): Boolean {
+        val flags = context?.applicationInfo?.flags ?: return false
+        return (flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+
+    private fun isFrTestLivenessBypassActive(): Boolean {
+        return isDebuggableBuild() &&
+                isBypassLivenessForFrTest &&
+                currentUiMode == CameraUiMode.TECH_DIAGNOSTICS &&
+                isTechModeVisible
+    }
+
+    private fun resetFrTestBypass() {
+        isBypassLivenessForFrTest = false
+        if (_binding != null) {
+            binding.btnToggleFrTestBypassLiveness.text = "🧪 Bỏ qua Liveness (Test FR): TẮT"
+        }
+    }
 
     private fun resetLivenessStreak() {
         currentTrackingId = null
@@ -201,6 +223,20 @@ class KioskCameraFragment : Fragment() {
     // Multi-Sample Enrollment (Phase 5)
     private var pendingRegistrationAccount: UserAccount? = null
     private val enrollmentSamples = mutableListOf<FloatArray>()
+
+    private fun clearEnrollmentSamples(reason: String? = null) {
+        if (enrollmentSamples.isEmpty()) return
+        enrollmentSamples.clear()
+        if (_binding != null) {
+            binding.progressEnrollment.progress = 0
+            if (pendingRegistrationAccount != null) {
+                binding.tvEnrollmentProgressText.text = "Đã reset mẫu (0/$REQUIRED_ENROLLMENT_SAMPLES). Vui lòng giữ thẳng khuôn mặt..."
+            }
+        }
+        if (reason != null) {
+            appendLog("🧹 [ĐĂNG KÝ] Xóa mẫu tạm: $reason")
+        }
+    }
 
     // Disabled Account Dialog & Cooldown
     private var isShowingDisabledAccountDialog = false
@@ -485,6 +521,7 @@ class KioskCameraFragment : Fragment() {
 
         binding.btnToggleLivenessMode.setOnClickListener {
             val engine = antiSpoofingEngine ?: return@setOnClickListener
+            resetFrTestBypass()
             engine.mode = when (engine.mode) {
                 LivenessMode.HYBRID_AND -> LivenessMode.RGB_ONLY
                 LivenessMode.RGB_ONLY -> LivenessMode.IR_ONLY
@@ -498,6 +535,26 @@ class KioskCameraFragment : Fragment() {
             binding.btnToggleLivenessMode.text = "🛡️ Chế độ Liveness: $modeLabel"
             appendLog("🛡️ Chuyển chế độ Liveness: $modeLabel")
             Toast.makeText(context, "Chế độ Liveness: $modeLabel", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnToggleFrTestBypassLiveness.setOnClickListener {
+            if (!isDebuggableBuild() || currentUiMode != CameraUiMode.TECH_DIAGNOSTICS || !isTechModeVisible) {
+                resetFrTestBypass()
+                return@setOnClickListener
+            }
+            isBypassLivenessForFrTest = !isBypassLivenessForFrTest
+            resetLivenessStreak()
+            livenessCooldownUntilMs = 0L
+            consecutiveSpoofFailures = 0
+            if (isBypassLivenessForFrTest) {
+                binding.btnToggleFrTestBypassLiveness.text = "⚠️ Bỏ qua Liveness (Test FR): BẬT"
+                appendLog("⚠️ [FR_TEST] ĐÃ BẬT bỏ qua Liveness (CHỈ dùng kiểm thử FaceNet trong Tech Mode debug).")
+                Toast.makeText(context, "Đang BỎ QUA Liveness (chỉ test FaceNet)", Toast.LENGTH_SHORT).show()
+            } else {
+                binding.btnToggleFrTestBypassLiveness.text = "🧪 Bỏ qua Liveness (Test FR): TẮT"
+                appendLog("🛡️ [FR_TEST] Đã TẮT bỏ qua Liveness. Khôi phục kiểm tra Anti-Spoofing.")
+                Toast.makeText(context, "Đã bật lại kiểm tra Liveness", Toast.LENGTH_SHORT).show()
+            }
         }
 
         // Benchmark & Evaluation Listeners (Stage 5)
@@ -590,6 +647,13 @@ class KioskCameraFragment : Fragment() {
         cancelUnrecognizedAutoReset()
         resetVerificationStreak()
         resetLivenessStreak()
+        resetFrTestBypass()
+        if (currentUiMode != CameraUiMode.TECH_DIAGNOSTICS) {
+            antiSpoofingEngine?.mode = LivenessMode.HYBRID_AND
+            if (_binding != null) {
+                binding.btnToggleLivenessMode.text = "🛡️ Chế độ Liveness: HYBRID (IR + RGB)"
+            }
+        }
         if (mCameraB?.isCameraOpened() == true) {
             setVerificationState(VerificationState.IDLE)
         }
@@ -619,6 +683,12 @@ class KioskCameraFragment : Fragment() {
             binding.pipContainerA.alpha = 1f
             binding.tvBadgeIrA.visibility = View.VISIBLE
             binding.faceOverlayA.visibility = View.VISIBLE
+            binding.btnToggleFrTestBypassLiveness.visibility = if (isDebuggableBuild()) View.VISIBLE else View.GONE
+            binding.btnToggleFrTestBypassLiveness.text = if (isBypassLivenessForFrTest) {
+                "⚠️ Bỏ qua Liveness (Test FR): BẬT"
+            } else {
+                "🧪 Bỏ qua Liveness (Test FR): TẮT"
+            }
             if (mCameraA?.isCameraOpened() != true) {
                 binding.tvOverlayA.visibility = View.VISIBLE
             }
@@ -656,6 +726,10 @@ class KioskCameraFragment : Fragment() {
             cs.applyTo(binding.cardStudentCameraView)
         } else {
             val isEnrollment = (currentUiMode == CameraUiMode.ENROLLMENT)
+            resetFrTestBypass()
+            antiSpoofingEngine?.mode = LivenessMode.HYBRID_AND
+            binding.btnToggleFrTestBypassLiveness.visibility = View.GONE
+            binding.btnToggleLivenessMode.text = "🛡️ Chế độ Liveness: HYBRID (IR + RGB)"
             // 1. Hide Technical Panel, Show Student or Enrollment views
             binding.layoutTechnicalPanel.visibility = View.GONE
             binding.layoutEnrollmentPanel.visibility = if (isEnrollment) View.VISIBLE else View.GONE
@@ -1269,6 +1343,7 @@ class KioskCameraFragment : Fragment() {
                                 latestIrMetrics = null
                                 resetVerificationStreak()
                                 resetLivenessStreak()
+                                clearEnrollmentSamples("Mất khuôn mặt")
                                 binding.faceOverlayB.clear()
                                 binding.faceOverlayA.clear()
                                 binding.tvIrTelemetryA.text = "IR Quang phổ: Chờ phát hiện mặt..."
@@ -1321,14 +1396,15 @@ class KioskCameraFragment : Fragment() {
                                 binding.faceOverlayA.setCustomRects(listOf(irBox), irW, irH)
 
                                 // Khóa định danh khuôn mặt bằng ML Kit Tracking ID (Giai đoạn 4)
-                                if (trackId != currentTrackingId) {
-                                    if (currentTrackingId != null) {
-                                        appendLog("👤 Đổi track khuôn mặt: #$currentTrackingId -> #${trackId ?: "NONE"} (Reset Liveness)")
+                                if (trackId == null || trackId != currentTrackingId) {
+                                    if (currentTrackingId != null || enrollmentSamples.isNotEmpty()) {
+                                        appendLog("👤 Đổi/mất track khuôn mặt: #${currentTrackingId ?: "NONE"} -> #${trackId ?: "NONE"} (Reset Liveness & Mẫu đăng ký)")
                                     }
                                     currentTrackingId = trackId
                                     isLivenessVerified = false
                                     livenessPassStreak = 0
                                     resetVerificationStreak()
+                                    clearEnrollmentSamples()
                                 }
 
                                 // Quality checks: face size, head pose angles, and boundary clipping
@@ -1346,6 +1422,7 @@ class KioskCameraFragment : Fragment() {
                                 if (!isQualityOk) {
                                     resetVerificationStreak()
                                     resetLivenessStreak()
+                                    clearEnrollmentSamples("Khuôn mặt chưa đạt chuẩn chất lượng")
                                     if (currentVerificationState == VerificationState.CHECKING_LIVENESS ||
                                         currentVerificationState == VerificationState.VERIFYING) {
                                         setVerificationState(VerificationState.DETECTING)
@@ -1372,8 +1449,10 @@ class KioskCameraFragment : Fragment() {
                                     val ctx = context
                                     val now = SystemClock.elapsedRealtime()
 
-                                    // 1. Kiểm tra Cooldown bảo vệ sau khi bị từ chối
-                                    if (now < livenessCooldownUntilMs) {
+                                    val bypassLivenessForFrTest = isFrTestLivenessBypassActive()
+
+                                    // 1. Kiểm tra Cooldown bảo vệ sau khi bị từ chối (bỏ qua khi đang test FR trong Tech Mode debug)
+                                    if (!bypassLivenessForFrTest && now < livenessCooldownUntilMs) {
                                         val remainingSec = Math.ceil((livenessCooldownUntilMs - now) / 1000.0).toInt().coerceAtLeast(1)
                                         setVerificationState(VerificationState.LIVENESS_FAILED)
                                         binding.tvStatusTitle.text = "Vui lòng nhìn thẳng và giữ yên"
@@ -1386,7 +1465,10 @@ class KioskCameraFragment : Fragment() {
                                     }
 
                                     // 2. Cổng Anti-Spoofing & Liveness (Temporal Voting 3 khung hình liên tiếp ở tốc độ 4-5 fps)
-                                    if (!isLivenessVerified) {
+                                    if (bypassLivenessForFrTest) {
+                                        isLivenessVerified = true
+                                        binding.tvIrTelemetryA.text = "🧪 [FR_TEST] Bỏ qua Liveness (chỉ kiểm thử FaceNet)"
+                                    } else if (!isLivenessVerified) {
                                         if (now - lastLivenessSampleTimestamp >= LIVENESS_SAMPLE_INTERVAL_MS) {
                                             lastLivenessSampleTimestamp = now
                                             setVerificationState(VerificationState.CHECKING_LIVENESS)
@@ -1855,9 +1937,17 @@ class KioskCameraFragment : Fragment() {
                 return
             }
 
-            val matchResult = UserFaceRepository.findBestMatch(liveEmbedding, threshold = threshold)
+            val eval = UserFaceRepository.evaluateMatch(liveEmbedding, threshold = threshold)
+            val matchResult = eval.matchResult
 
-            val diagLog = "[FR_DIAG] bbox=${box.width()}x${box.height()} | top1=${matchResult?.user?.studentId ?: "NONE"} | sim=${String.format(Locale.getDefault(), "%.3f", matchResult?.similarity ?: 0f)} | margin=${String.format(Locale.getDefault(), "%.3f", matchResult?.margin ?: 0f)}"
+            val rawTop1Id = eval.rawTop1User?.studentId ?: "NONE"
+            val rawTop2Id = eval.rawTop2User?.studentId ?: "NONE"
+            val rawTop1SimStr = String.format(Locale.US, "%.3f", eval.rawTop1Similarity)
+            val rawTop2SimStr = String.format(Locale.US, "%.3f", eval.rawTop2Similarity)
+            val rawMarginStr = String.format(Locale.US, "%.3f", eval.margin)
+            val thrStr = String.format(Locale.US, "%.2f", eval.effectiveThreshold)
+            val diagDecision = if (matchResult != null) "PASS" else "REJECT:${eval.rejectionReason ?: "NO_MATCH"}"
+            val diagLog = "[FR_DIAG] bbox=${box.width()}x${box.height()} | db=${eval.dbSize} | thr=$thrStr | top1=$rawTop1Id($rawTop1SimStr) | top2=$rawTop2Id($rawTop2SimStr) | margin=$rawMarginStr | result=$diagDecision"
             try {
                 android.util.Log.d("FR_DIAGNOSTIC", diagLog)
             } catch (_: Exception) {}
@@ -1986,8 +2076,14 @@ class KioskCameraFragment : Fragment() {
                 }, 1000)
             } else {
                 resetVerificationStreak()
-                appendLog("❌ [FR] Kết quả NO MATCH: Không có sinh viên nào trong DB đạt ngưỡng ${String.format(Locale.getDefault(), "%.1f%%", threshold * 100)}")
-                binding.tvRecognitionResultB.text = "❌ Không tìm thấy thông tin sinh viên phù hợp trong DB"
+                val rejectDetail = when (eval.rejectionReason) {
+                    "LOW_MARGIN" -> "Margin=${String.format(Locale.US, "%.2f", eval.margin)} < ${String.format(Locale.US, "%.2f", eval.minMargin)}"
+                    "BELOW_THRESHOLD" -> "Top-1=${String.format(Locale.US, "%.1f%%", eval.rawTop1Similarity * 100)} < ${String.format(Locale.US, "%.1f%%", eval.effectiveThreshold * 100)}"
+                    else -> eval.rejectionReason ?: "NO_MATCH"
+                }
+                appendLog("❌ [FR] NO MATCH ($rejectDetail)")
+                appendLog("📊 $diagLog")
+                binding.tvRecognitionResultB.text = "❌ Không khớp DB ($rejectDetail | Top-1=$rawTop1Id)"
                 binding.tvRecognitionResultB.setTextColor(0xFFFF5252.toInt())
                 setVerificationState(if (isTechDiagnostics) VerificationState.DETECTING else VerificationState.UNRECOGNIZED)
             }
@@ -2297,6 +2393,7 @@ class KioskCameraFragment : Fragment() {
         mainHandler.removeCallbacks(cameraIdleTimeoutRunnable)
         cancelUnrecognizedAutoReset()
         cancelEnrollmentTimeout()
+        resetFrTestBypass()
 
         try {
             disabledAccountDialog?.dismiss()

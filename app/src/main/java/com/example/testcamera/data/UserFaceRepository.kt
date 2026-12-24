@@ -37,9 +37,24 @@ data class FaceMatchResult(
     val second: Float get() = similarity
 }
 
+data class FaceMatchEvaluation(
+    val matchResult: FaceMatchResult?,
+    val rawTop1User: UserFaceModel?,
+    val rawTop1Similarity: Float,
+    val rawTop2User: UserFaceModel?,
+    val rawTop2Similarity: Float,
+    val margin: Float,
+    val effectiveThreshold: Float,
+    val minMargin: Float,
+    val dbSize: Int,
+    val rejectionReason: String?
+)
+
 object UserFaceRepository {
 
-    const val DEFAULT_MATCH_THRESHOLD = 0.70f
+    // Cosine similarity in [-1.0, 1.0]; match requires similarity >= threshold.
+    // Keep threshold consistent regardless of DB size so adding a 2nd user does not lower security (fixes ID-01).
+    const val DEFAULT_MATCH_THRESHOLD = 0.78f
     const val DEFAULT_MIN_MARGIN = 0.08f
     const val DEFAULT_DUPLICATE_THRESHOLD = 0.75f
 
@@ -223,12 +238,40 @@ object UserFaceRepository {
         userList.clear()
     }
 
-    fun findBestMatch(
+    fun evaluateMatch(
         liveEmbedding: FloatArray,
         threshold: Float = DEFAULT_MATCH_THRESHOLD,
         minMargin: Float = DEFAULT_MIN_MARGIN
-    ): FaceMatchResult? {
-        if (userList.isEmpty() || liveEmbedding.isEmpty()) return null
+    ): FaceMatchEvaluation {
+        val dbSize = userList.size
+        if (dbSize == 0) {
+            return FaceMatchEvaluation(
+                matchResult = null,
+                rawTop1User = null,
+                rawTop1Similarity = 0f,
+                rawTop2User = null,
+                rawTop2Similarity = -1f,
+                margin = 0f,
+                effectiveThreshold = threshold,
+                minMargin = minMargin,
+                dbSize = 0,
+                rejectionReason = "DB_EMPTY"
+            )
+        }
+        if (liveEmbedding.isEmpty()) {
+            return FaceMatchEvaluation(
+                matchResult = null,
+                rawTop1User = null,
+                rawTop1Similarity = 0f,
+                rawTop2User = null,
+                rawTop2Similarity = -1f,
+                margin = 0f,
+                effectiveThreshold = threshold,
+                minMargin = minMargin,
+                dbSize = dbSize,
+                rejectionReason = "INVALID_EMBEDDING"
+            )
+        }
 
         var top1User: UserFaceModel? = null
         var top1Score = -1f
@@ -252,42 +295,58 @@ object UserFaceRepository {
         }
 
         if (top1User == null) {
-            return null
+            return FaceMatchEvaluation(
+                matchResult = null,
+                rawTop1User = null,
+                rawTop1Similarity = 0f,
+                rawTop2User = null,
+                rawTop2Similarity = -1f,
+                margin = 0f,
+                effectiveThreshold = threshold,
+                minMargin = minMargin,
+                dbSize = dbSize,
+                rejectionReason = "NO_CANDIDATE"
+            )
         }
 
-        // When only 1 user is enrolled, there is no Rank-2 user to enforce margin disambiguation.
-        // Require the match score to clear (threshold + minMargin) so borderline unregistered faces
-        // cannot falsely match the lone enrolled account.
-        val effectiveThreshold = if (userList.size == 1) {
-            maxOf(threshold, threshold + minMargin)
-        } else {
-            threshold
-        }
+        // Apply the same threshold across single-user and multi-user DBs so adding users never relaxes matching.
+        val effectiveThreshold = threshold
+        val margin = if (dbSize > 1 && top2Score > -1f) (top1Score - top2Score) else 1.0f
 
         if (top1Score < effectiveThreshold) {
-            if (userList.size == 1 && top1Score >= threshold) {
-                try {
-                    android.util.Log.w(
-                        "UserFaceRepository",
-                        "⚠️ Single-user borderline match rejected: Top-1=${top1User.studentId} ($top1Score) < $effectiveThreshold"
-                    )
-                } catch (_: Exception) {
-                    // Ignore during unit tests without android log mock
-                }
-            }
-            return null
+            return FaceMatchEvaluation(
+                matchResult = null,
+                rawTop1User = top1User,
+                rawTop1Similarity = top1Score,
+                rawTop2User = top2User,
+                rawTop2Similarity = top2Score,
+                margin = margin,
+                effectiveThreshold = effectiveThreshold,
+                minMargin = minMargin,
+                dbSize = dbSize,
+                rejectionReason = "BELOW_THRESHOLD"
+            )
         }
-
-        val margin = if (userList.size > 1 && top2Score > -1f) (top1Score - top2Score) else 1.0f
 
         // When multiple users are enrolled, require sufficient margin between Rank-1 and Rank-2
         // to prevent false acceptance on ambiguous/impostor faces
-        return if (userList.size <= 1 || margin >= minMargin) {
-            FaceMatchResult(
-                user = top1User,
-                similarity = top1Score,
-                secondSimilarity = top2Score,
-                margin = margin
+        return if (dbSize <= 1 || margin >= minMargin) {
+            FaceMatchEvaluation(
+                matchResult = FaceMatchResult(
+                    user = top1User,
+                    similarity = top1Score,
+                    secondSimilarity = top2Score,
+                    margin = margin
+                ),
+                rawTop1User = top1User,
+                rawTop1Similarity = top1Score,
+                rawTop2User = top2User,
+                rawTop2Similarity = top2Score,
+                margin = margin,
+                effectiveThreshold = effectiveThreshold,
+                minMargin = minMargin,
+                dbSize = dbSize,
+                rejectionReason = null
             )
         } else {
             try {
@@ -298,8 +357,27 @@ object UserFaceRepository {
             } catch (_: Exception) {
                 // Ignore during unit tests without android log mock
             }
-            null
+            FaceMatchEvaluation(
+                matchResult = null,
+                rawTop1User = top1User,
+                rawTop1Similarity = top1Score,
+                rawTop2User = top2User,
+                rawTop2Similarity = top2Score,
+                margin = margin,
+                effectiveThreshold = effectiveThreshold,
+                minMargin = minMargin,
+                dbSize = dbSize,
+                rejectionReason = "LOW_MARGIN"
+            )
         }
+    }
+
+    fun findBestMatch(
+        liveEmbedding: FloatArray,
+        threshold: Float = DEFAULT_MATCH_THRESHOLD,
+        minMargin: Float = DEFAULT_MIN_MARGIN
+    ): FaceMatchResult? {
+        return evaluateMatch(liveEmbedding, threshold, minMargin).matchResult
     }
 
     fun calculateCosineSimilarity(vecA: FloatArray, vecB: FloatArray): Float {
