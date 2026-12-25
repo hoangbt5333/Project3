@@ -163,13 +163,25 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun applyKioskLockIfConfigured() {
+    fun applyKioskLockIfConfigured() {
         if (!KioskLockManager.isKioskLockEnabled(this)) return
+        // Không khóa/ghim màn hình khi còn camera USB chưa được cấp quyền
+        // vì Lock Task Mode / Screen Pinning sẽ chặn hộp thoại xin quyền USB của hệ thống.
+        if (!UsbDiagnosticHelper.areAllConnectedCamerasPermitted(this)) {
+            return
+        }
         if (KioskLockManager.isDeviceOwner(this)) {
             KioskLockManager.startKioskLock(this)
         } else if (!hasAttemptedLockTaskOnStart) {
             hasAttemptedLockTaskOnStart = true
             KioskLockManager.startKioskLock(this)
+        }
+    }
+
+    fun temporarilyUnlockForUsbPermission() {
+        if (KioskLockManager.isCurrentlyInLockTask(this)) {
+            hasAttemptedLockTaskOnStart = false
+            KioskLockManager.stopKioskLock(this)
         }
     }
 

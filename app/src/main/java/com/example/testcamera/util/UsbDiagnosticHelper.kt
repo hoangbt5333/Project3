@@ -50,6 +50,18 @@ object UsbDiagnosticHelper {
         return isRgbCamera(device) || isIrCamera(device)
     }
 
+    /**
+     * Trả về true nếu toàn bộ camera UVC đang kết nối (ưu tiên 2 camera Kiosk theo PID
+     * nếu có) đã được cấp quyền USB. Trả về true nếu chưa cắm camera UVC nào.
+     */
+    fun areAllConnectedCamerasPermitted(context: Context): Boolean {
+        val uvcDevices = getConnectedUsbDevices(context).filter { it.isUvcCamera }
+        if (uvcDevices.isEmpty()) return true
+        val kioskDevices = uvcDevices.filter { it.isRgbCamera || it.isIrCamera }
+        val targetDevices = if (kioskDevices.isNotEmpty()) kioskDevices else uvcDevices
+        return targetDevices.all { it.hasPermission }
+    }
+
     fun getConnectedUsbDevices(context: Context): List<UsbDeviceInfo> {
         val usbManager = (context.getSystemService(Context.USB_SERVICE) as? UsbManager)
             ?: return emptyList()

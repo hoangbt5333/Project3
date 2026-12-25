@@ -117,6 +117,12 @@ class KioskCameraFragment : Fragment() {
 
     private var mMultiCameraClient: MultiCameraClient? = null
     private var isRequestingUsbPermission = false
+    private val usbPermissionTimeoutRunnable = Runnable {
+        if (isRequestingUsbPermission) {
+            isRequestingUsbPermission = false
+            appendLog("⏱️ Hết thời gian chờ hộp thoại quyền USB, mở khóa cờ thử lại.")
+        }
+    }
 
     // Panel A (Camera 1 / IR Anti-Spoofing)
     private var assignedDeviceA: UsbDevice? = null
@@ -406,7 +412,7 @@ class KioskCameraFragment : Fragment() {
             }
 
             override fun onConnectDev(device: UsbDevice?, ctrlBlock: USBMonitor.UsbControlBlock?) {
-                isRequestingUsbPermission = false
+                clearUsbPermissionRequestFlag()
                 if (device != null && ctrlBlock != null) {
                     appendLog("🟢 USB Connected & Permitted: ${device.productName ?: device.deviceName} (${getVidPidString(device)})")
                     onDeviceConnected(device, ctrlBlock)
@@ -424,7 +430,7 @@ class KioskCameraFragment : Fragment() {
             }
 
             override fun onCancelDev(device: UsbDevice?) {
-                isRequestingUsbPermission = false
+                clearUsbPermissionRequestFlag()
                 if (device != null) {
                     appendLog("⛔ Quyền USB bị từ chối: ${device.productName ?: device.deviceName}")
                     refreshUsbDevices()
@@ -899,6 +905,17 @@ class KioskCameraFragment : Fragment() {
         checkAndAutoRequestUsbPermissions()
     }
 
+    private fun beginUsbPermissionRequest() {
+        isRequestingUsbPermission = true
+        mainHandler.removeCallbacks(usbPermissionTimeoutRunnable)
+        mainHandler.postDelayed(usbPermissionTimeoutRunnable, 15_000L)
+    }
+
+    private fun clearUsbPermissionRequestFlag() {
+        isRequestingUsbPermission = false
+        mainHandler.removeCallbacks(usbPermissionTimeoutRunnable)
+    }
+
     private fun checkAndAutoRequestUsbPermissions() {
         if (isRequestingUsbPermission) return
         val client = mMultiCameraClient ?: return
@@ -918,7 +935,8 @@ class KioskCameraFragment : Fragment() {
         // Ưu tiên xin quyền Camera B (RGB) trước
         val devB = assignedDeviceB
         if (devB != null && client.hasPermission(devB) != true) {
-            isRequestingUsbPermission = true
+            (activity as? MainActivity)?.temporarilyUnlockForUsbPermission()
+            beginUsbPermissionRequest()
             appendLog("🔐 [AUTO PERM] Tự động xin quyền USB cho Camera B (${getVidPidString(devB)})...")
             client.requestPermission(devB)
             return
@@ -927,10 +945,16 @@ class KioskCameraFragment : Fragment() {
         // Sau đó xin quyền Camera A (IR)
         val devA = assignedDeviceA
         if (devA != null && client.hasPermission(devA) != true) {
-            isRequestingUsbPermission = true
+            (activity as? MainActivity)?.temporarilyUnlockForUsbPermission()
+            beginUsbPermissionRequest()
             appendLog("🔐 [AUTO PERM] Tự động xin quyền USB cho Camera A (${getVidPidString(devA)})...")
             client.requestPermission(devA)
             return
+        }
+
+        // Khi các camera UVC đang cắm đã đủ quyền USB, tự động khóa/ghim màn hình Kiosk lại
+        if (UsbDiagnosticHelper.areAllConnectedCamerasPermitted(ctx)) {
+            (activity as? MainActivity)?.applyKioskLockIfConfigured()
         }
     }
 
@@ -1007,7 +1031,8 @@ class KioskCameraFragment : Fragment() {
         val hasPerm = mMultiCameraClient?.hasPermission(device) == true
         if (!hasPerm) {
             appendLog("🔐 Đang xin quyền USB cho Camera A (${getVidPidString(device)})...")
-            isRequestingUsbPermission = true
+            (activity as? MainActivity)?.temporarilyUnlockForUsbPermission()
+            beginUsbPermissionRequest()
             mMultiCameraClient?.requestPermission(device)
             return
         }
@@ -1035,7 +1060,8 @@ class KioskCameraFragment : Fragment() {
         val hasPerm = mMultiCameraClient?.hasPermission(device) == true
         if (!hasPerm) {
             appendLog("🔐 Đang xin quyền USB cho Camera B (${getVidPidString(device)})...")
-            isRequestingUsbPermission = true
+            (activity as? MainActivity)?.temporarilyUnlockForUsbPermission()
+            beginUsbPermissionRequest()
             mMultiCameraClient?.requestPermission(device)
             return
         }
@@ -2292,6 +2318,7 @@ class KioskCameraFragment : Fragment() {
         super.onDestroyView()
         mainHandler.removeCallbacks(fpsRunnable)
         mainHandler.removeCallbacks(cameraIdleTimeoutRunnable)
+        clearUsbPermissionRequestFlag()
         cancelUnrecognizedAutoReset()
         cancelEnrollmentTimeout()
 
