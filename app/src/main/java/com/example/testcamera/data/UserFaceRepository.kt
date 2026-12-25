@@ -39,7 +39,7 @@ data class FaceMatchResult(
 
 object UserFaceRepository {
 
-    const val DEFAULT_MATCH_THRESHOLD = 0.70f
+    const val DEFAULT_MATCH_THRESHOLD = 0.60f
     const val DEFAULT_MIN_MARGIN = 0.08f
     const val DEFAULT_DUPLICATE_THRESHOLD = 0.75f
 

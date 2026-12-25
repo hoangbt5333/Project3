@@ -220,15 +220,15 @@ class FaceRecognitionPipelineTest {
         val embOther = generateSimulatedFaceEmbedding(2002L)
         UserFaceRepository.addUserForTesting(UserFaceModel("20231001", "Sinh viên A", embA))
 
-        // Construct an unregistered embedding with ~0.73 cosine similarity to embA
-        // (sim >= 0.70 default threshold, yet below single-user effective threshold 0.78)
+        // Construct an unregistered embedding with ~0.63 cosine similarity to embA
+        // (sim >= 0.60 default threshold, yet below single-user effective threshold 0.68)
         val orthogonal = FloatArray(192) { i ->
             val dot = UserFaceRepository.calculateCosineSimilarity(embOther, embA)
             embOther[i] - dot * embA[i]
         }
         l2Normalize(orthogonal)
 
-        val targetSim = 0.73f
+        val targetSim = 0.63f
         val orthoWeight = sqrt((1f - targetSim * targetSim).toDouble()).toFloat()
         val borderlineStranger = FloatArray(192) { i -> targetSim * embA[i] + orthoWeight * orthogonal[i] }
         l2Normalize(borderlineStranger)
