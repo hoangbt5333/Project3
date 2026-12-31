@@ -51,7 +51,7 @@ class StudentProfileFragment : Fragment() {
         // Service 2: In Bảng Điểm
         val printGradesAction = View.OnClickListener {
             KioskSessionManager.touchInactivity()
-            openServicePlaceholder("In bảng điểm")
+            (activity as? MainActivity)?.navigateToFragment(TranscriptPrintFragment(), addToBackStack = true)
         }
         view.findViewById<Button>(R.id.btnPrintGrades)?.setOnClickListener(printGradesAction)
         view.findViewById<View>(R.id.cardBtnPrintGrades)?.setOnClickListener(printGradesAction)

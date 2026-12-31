@@ -130,7 +130,7 @@ object KioskLockManager {
                     BackNavigationAction.RETURN_TO_HOME
                 }
             }
-            "StudentTranscriptFragment", "KioskServicePlaceholderFragment" -> {
+            "StudentTranscriptFragment", "TranscriptPrintFragment", "KioskServicePlaceholderFragment" -> {
                 if (backStackEntryCount > 0) {
                     BackNavigationAction.POP_BACK_STACK
                 } else {

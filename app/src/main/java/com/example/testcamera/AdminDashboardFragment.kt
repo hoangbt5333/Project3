@@ -26,6 +26,14 @@ import com.example.testcamera.data.UserFaceRepository
 import com.example.testcamera.data.UserRole
 import com.example.testcamera.kiosk.KioskLockManager
 import com.example.testcamera.kiosk.KioskLockStatus
+import com.example.testcamera.print.PrintPhase
+import com.example.testcamera.print.PrintResult
+import com.example.testcamera.print.PrinterProvider
+import com.example.testcamera.print.PrinterStatus
+import com.example.testcamera.print.TranscriptPrintService
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class AdminDashboardFragment : Fragment() {
 
@@ -133,6 +141,20 @@ class AdminDashboardFragment : Fragment() {
             showChangeAdminPinDialog(view)
         }
 
+        // Quick Action 5: Virtual Printer Controls (Admin & Technician)
+        view.findViewById<Button>(R.id.btnAdminPrinterCondition)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            showPrinterStatusDialog(view)
+        }
+        view.findViewById<Button>(R.id.btnAdminPrinterTest)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            runAdminTestPrint(view)
+        }
+        view.findViewById<Button>(R.id.btnAdminPrinterLogs)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            showPrinterLogsDialog()
+        }
+
         // Session timeout & countdown listeners
         val tvSessionTimer = view.findViewById<TextView>(R.id.tvAdminSessionTimer)
         KioskSessionManager.setOnCountdownTickListener { seconds ->
@@ -181,9 +203,10 @@ class AdminDashboardFragment : Fragment() {
     private fun refreshDashboard(rootView: View) {
         val ctx = context ?: return
 
-        // 1. Update Kiosk Lock card, Admin PIN status & stats
+        // 1. Update Kiosk Lock card, Admin PIN status, Printer status & stats
         updateKioskLockCard(rootView)
         updateAdminPinStatusCard(rootView)
+        updatePrinterStatusCard(rootView)
 
         UserFaceRepository.init(ctx)
         val registeredFaceCount = UserFaceRepository.getUserCount(ctx)
@@ -485,5 +508,114 @@ class AdminDashboardFragment : Fragment() {
             }
         }
         dialog.show()
+    }
+
+    private fun updatePrinterStatusCard(rootView: View) {
+        val ctx = context ?: return
+        val tvStatus = rootView.findViewById<TextView>(R.id.tvAdminPrinterStatus) ?: return
+        val tvStats = rootView.findViewById<TextView>(R.id.tvAdminPrinterStats) ?: return
+
+        val printer = PrinterProvider.getActivePrinter()
+        val status = printer.getStatus()
+        tvStatus.text = "● ${status.displayName} • Chế độ: ${printer.modeName}"
+        val colorRes = when (status) {
+            PrinterStatus.READY -> R.color.status_success
+            PrinterStatus.BUSY -> R.color.status_warning
+            PrinterStatus.OUT_OF_PAPER,
+            PrinterStatus.PAPER_JAM,
+            PrinterStatus.OFFLINE -> R.color.status_error
+        }
+        tvStatus.setTextColor(ContextCompat.getColor(ctx, colorRes))
+
+        val virtual = PrinterProvider.virtualPrinter
+        tvStats.text = "${virtual.getTotalJobsCompleted()} lệnh hoàn tất • ${virtual.getTotalPagesPrinted()} trang A4"
+    }
+
+    private fun showPrinterStatusDialog(rootView: View) {
+        val ctx = context ?: return
+        val statuses = PrinterStatus.values()
+        val labels = statuses.map { status ->
+            if (status.isReady) "${status.displayName} (Bình thường)" else "${status.displayName} (Giả lập lỗi)"
+        }.toTypedArray()
+        val currentIdx = statuses.indexOf(PrinterProvider.virtualPrinter.getStatus()).coerceAtLeast(0)
+
+        AlertDialog.Builder(ctx)
+            .setTitle("Trạng thái máy in ảo")
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                KioskSessionManager.touchInactivity()
+                val chosen = statuses[which]
+                PrinterProvider.virtualPrinter.setSimulatedStatus(chosen)
+                updatePrinterStatusCard(rootView)
+                Toast.makeText(ctx, "Đã đặt máy in: ${chosen.displayName}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Đóng") { _, _ ->
+                KioskSessionManager.touchInactivity()
+            }
+            .show()
+    }
+
+    private fun runAdminTestPrint(rootView: View) {
+        val ctx = context ?: return
+        val btnTest = rootView.findViewById<Button>(R.id.btnAdminPrinterTest)
+        btnTest?.isEnabled = false
+        btnTest?.text = "Đang in..."
+
+        TranscriptPrintService.submitTestPage(
+            context = ctx,
+            onProgress = { /* Trạng thái ngắn gọn qua Toast khi hoàn tất */ },
+            onComplete = { result ->
+                activity?.runOnUiThread {
+                    if (!isAdded || view == null) return@runOnUiThread
+                    btnTest?.isEnabled = true
+                    btnTest?.text = "In thử"
+                    updatePrinterStatusCard(rootView)
+
+                    val msg = when (result) {
+                        is PrintResult.Success -> "✅ In thử thành công (${result.pagesPrinted} trang • ${result.jobId})"
+                        is PrintResult.Failure -> "⚠ In thử thất bại: ${result.message}"
+                        is PrintResult.Cancelled -> "Đã hủy lệnh in thử"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+            }
+        )
+    }
+
+    private fun showPrinterLogsDialog() {
+        val ctx = context ?: return
+        val logs = PrinterProvider.virtualPrinter.getRecentLogs()
+        val formatter = SimpleDateFormat("HH:mm:ss dd/MM", Locale.US)
+
+        val message = if (logs.isEmpty()) {
+            "Chưa có lệnh in nào trong phiên hoạt động này."
+        } else {
+            logs.take(15).joinToString("\n\n") { entry ->
+                val typeLabel = if (entry.isTestPage) "In thử" else "Bảng điểm"
+                val phaseIcon = when (entry.finalPhase) {
+                    PrintPhase.COMPLETED -> "✅"
+                    PrintPhase.FAILED -> "⚠"
+                    PrintPhase.CANCELLED -> "⏹"
+                    else -> "•"
+                }
+                val errLine = entry.errorSummary?.let { "\n   Lý do: $it" } ?: ""
+                "$phaseIcon [${entry.jobId}] $typeLabel • ${entry.pageCount}tr x${entry.copies}\n" +
+                    "   ${formatter.format(Date(entry.timestampMs))} • ${entry.printerMode} • ${entry.finalPhase.displayName}$errLine"
+            }
+        }
+
+        AlertDialog.Builder(ctx)
+            .setTitle("Nhật ký in ẩn danh (${logs.size})")
+            .setMessage(message)
+            .setPositiveButton("Đóng") { _, _ ->
+                KioskSessionManager.touchInactivity()
+            }
+            .setNeutralButton("Xóa log") { _, _ ->
+                KioskSessionManager.touchInactivity()
+                PrinterProvider.virtualPrinter.clearLogs()
+                view?.let { updatePrinterStatusCard(it) }
+                Toast.makeText(ctx, "Đã xóa nhật ký máy in ảo", Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 }

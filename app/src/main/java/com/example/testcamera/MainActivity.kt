@@ -26,6 +26,7 @@ import androidx.fragment.app.FragmentManager
 import com.example.testcamera.data.KioskSessionManager
 import com.example.testcamera.kiosk.BackNavigationAction
 import com.example.testcamera.kiosk.KioskLockManager
+import com.example.testcamera.print.TranscriptPrintService
 import com.example.testcamera.util.UsbDiagnosticHelper
 
 class MainActivity : AppCompatActivity() {
@@ -236,6 +237,7 @@ class MainActivity : AppCompatActivity() {
 
     fun navigateToHome() {
         dismissSessionExpiryWarningDialog()
+        TranscriptPrintService.cleanupAllTempFiles(this)
         supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
         navigateToFragment(KioskHomeFragment(), addToBackStack = false)
     }

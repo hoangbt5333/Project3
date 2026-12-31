@@ -77,6 +77,15 @@ class StudentTranscriptFragment : Fragment() {
             parentFragmentManager.popBackStack()
         }
 
+        view.findViewById<Button>(R.id.btnPrintFromTranscript)?.apply {
+            isEnabled = grades.isNotEmpty()
+            alpha = if (grades.isNotEmpty()) 1.0f else 0.5f
+            setOnClickListener {
+                KioskSessionManager.touchInactivity()
+                (activity as? MainActivity)?.navigateToFragment(TranscriptPrintFragment(), addToBackStack = true)
+            }
+        }
+
         val endSessionAction = View.OnClickListener {
             endSessionAndReturnHome()
         }

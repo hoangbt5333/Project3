@@ -137,6 +137,10 @@ class KioskLogicTest {
             BackNavigationAction.POP_BACK_STACK,
             KioskLockManager.resolveBackNavigation("StudentTranscriptFragment", backStackEntryCount = 1)
         )
+        assertEquals(
+            BackNavigationAction.POP_BACK_STACK,
+            KioskLockManager.resolveBackNavigation("TranscriptPrintFragment", backStackEntryCount = 1)
+        )
     }
 
     @Test

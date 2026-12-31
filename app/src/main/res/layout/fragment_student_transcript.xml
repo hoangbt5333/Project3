@@ -269,10 +269,23 @@
             android:layout_width="0dp"
             android:layout_height="52dp"
             android:layout_weight="1"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/btn_hust_primary"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/btn_hust_outline"
             android:backgroundTint="@null"
             android:text="◀  Quay lại"
+            android:textColor="@color/hust_red"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnPrintFromTranscript"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/btn_hust_primary"
+            android:backgroundTint="@null"
+            android:text="🖨  In bảng điểm"
             android:textColor="@color/white"
             android:textSize="14sp"
             android:textStyle="bold" />
