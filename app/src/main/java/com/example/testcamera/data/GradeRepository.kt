@@ -83,12 +83,37 @@ object GradeRepository {
         TranscriptEntry("20231010", "20251", "MI2010", "Giải tích số", 3, "B+", 8.4f),
         TranscriptEntry("20231010", "20251", "IT1110", "Tin học đại cương", 4, "A", 9.0f),
 
-        // ==================== 11. Dương Tấn Minh (20231011 - CNTT) ====================
+        // ==================== 11. Dương Tấn Minh (20231011 - CNTT) - 30 HP để kiểm thử PDF nhiều trang ====================
+        TranscriptEntry("20231011", "20253", "IT4995", "Đồ án thiết kế và triển khai hệ thống thông tin quy mô lớn trong doanh nghiệp", 4, "A", 8.8f),
+        TranscriptEntry("20231011", "20253", "IT4880", "Thực tập kỹ thuật tại doanh nghiệp công nghệ thông tin và viễn thông", 2, "A+", null),
         TranscriptEntry("20231011", "20252", "IT3040", "Kỹ thuật lập trình", 2, "B+", 8.2f),
         TranscriptEntry("20231011", "20252", "IT3070", "Nguyên lý hệ điều hành", 3, "B", 7.5f),
         TranscriptEntry("20231011", "20252", "IT3090", "Cơ sở dữ liệu nâng cao", 3, "A", 8.7f),
+        TranscriptEntry("20231011", "20252", "IT4060", "Lập trình mạng và dịch vụ truyền thông phân tán", 3, "A", 8.6f),
+        TranscriptEntry("20231011", "20252", "IT4210", "Hệ nhúng và lập trình thời gian thực", 3, "B+", 8.3f),
+        TranscriptEntry("20231011", "20252", "IT4409", "Công nghệ Web và dịch vụ trực tuyến", 3, "A", 8.9f),
+        TranscriptEntry("20231011", "20252", "IT4501", "Đảm bảo chất lượng phần mềm và kiểm thử tự động", 2, "B+", 8.1f),
+        TranscriptEntry("20231011", "20252", "IT4611", "Các hệ thống phân tán và ứng dụng", 2, "A", 8.5f),
         TranscriptEntry("20231011", "20251", "MI1131", "Giải tích III", 3, "B+", 8.0f),
-        TranscriptEntry("20231011", "20251", "SSH1141", "Lịch sử Đảng", 2, "B", 7.8f)
+        TranscriptEntry("20231011", "20251", "SSH1141", "Lịch sử Đảng Cộng sản Việt Nam", 2, "B", 7.8f),
+        TranscriptEntry("20231011", "20251", "IT3011", "Cấu trúc dữ liệu và giải thuật", 3, "A", 8.8f),
+        TranscriptEntry("20231011", "20251", "IT3020", "Toán rời rạc", 3, "B+", 8.2f),
+        TranscriptEntry("20231011", "20251", "IT3030", "Kiến trúc máy tính", 3, "B", 7.7f),
+        TranscriptEntry("20231011", "20251", "IT3080", "Mạng máy tính", 3, "A", 8.6f),
+        TranscriptEntry("20231011", "20251", "IT3100", "Lập trình hướng đối tượng", 3, "A+", 9.2f),
+        TranscriptEntry("20231011", "20251", "IT3120", "Phân tích và thiết kế hệ thống thông tin", 2, "B+", 8.3f),
+        TranscriptEntry("20231011", "20242", "IT3150", "Project I", 2, "A", 8.7f),
+        TranscriptEntry("20231011", "20242", "IT3170", "Thuật toán ứng dụng", 2, "A+", 9.3f),
+        TranscriptEntry("20231011", "20242", "IT3292", "Cơ sở dữ liệu", 3, "A", 8.5f),
+        TranscriptEntry("20231011", "20242", "MI2020", "Xác suất thống kê", 3, "B", 7.4f),
+        TranscriptEntry("20231011", "20242", "PH1110", "Vật lý đại cương I", 3, "B+", 8.1f),
+        TranscriptEntry("20231011", "20242", "SSH1121", "Kinh tế chính trị Mác - Lênin", 2, "B", 7.6f),
+        TranscriptEntry("20231011", "20241", "IT2000", "Nhập môn Công nghệ thông tin và Truyền thông", 2, "A+", 9.1f),
+        TranscriptEntry("20231011", "20241", "MI1111", "Giải tích I", 4, "B+", 8.2f),
+        TranscriptEntry("20231011", "20241", "MI1121", "Giải tích II", 3, "B", 7.5f),
+        TranscriptEntry("20231011", "20241", "MI1141", "Đại số tuyến tính", 3, "A", 8.6f),
+        TranscriptEntry("20231011", "20241", "SSH1111", "Triết học Mác - Lênin", 3, "B", 7.7f),
+        TranscriptEntry("20231011", "20241", "PE1014", "Giáo dục thể chất I (môn điều kiện không điểm số)", 1, "A", null)
 
         // ==================== 12. Võ Hoàng Nam (20231012 - ĐTVT) ====================
         // Cố ý ĐỂ TRỐNG (0 học phần) để kiểm thử giao diện Empty State khi sinh viên chưa có dữ liệu điểm

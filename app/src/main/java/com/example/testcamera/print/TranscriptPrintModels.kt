@@ -10,7 +10,11 @@ enum class PrinterStatus(val displayName: String, val isReady: Boolean) {
     OFFLINE("Ngoại tuyến", false),
     BUSY("Đang bận", false),
     OUT_OF_PAPER("Hết giấy", false),
-    PAPER_JAM("Kẹt giấy", false)
+    PAPER_JAM("Kẹt giấy", false),
+    NO_DEVICE("Chưa kết nối USB", false),
+    PERMISSION_REQUIRED("Cần cấp quyền USB", false),
+    DISCONNECTED("Mất kết nối USB", false),
+    TIMEOUT("Hết thời gian chờ", false)
 }
 
 /**
@@ -102,5 +106,6 @@ data class TranscriptPrintDocument(
     val gpaScale4: Float?,
     val generatedAtMs: Long,
     val pages: List<List<TranscriptEntry>>,
-    val isVirtualMode: Boolean
+    val isVirtualMode: Boolean,
+    val totalPdfPages: Int = pages.size
 )

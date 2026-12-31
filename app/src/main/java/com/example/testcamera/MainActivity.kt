@@ -54,21 +54,39 @@ class MainActivity : AppCompatActivity() {
             }
 
             val fragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? KioskCameraFragment
+            val isPrinterDevice = UsbDiagnosticHelper.isUsbPrinter(device)
 
             when (action) {
                 UsbDiagnosticHelper.ACTION_USB_PERMISSION -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-                    if (granted && device != null) {
+                    if (isPrinterDevice && device != null) {
+                        UsbDiagnosticHelper.dispatchUsbPrinterPermissionResult(device, granted)
+                        if (!granted) {
+                            Toast.makeText(this@MainActivity, "Cần quyền máy in USB", Toast.LENGTH_SHORT).show()
+                        }
+                    } else if (granted && device != null) {
                         fragment?.onUsbPermissionGranted(device)
                     } else if (device != null) {
                         Toast.makeText(this@MainActivity, "Cần quyền USB camera", Toast.LENGTH_SHORT).show()
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                    device?.let { fragment?.onCameraConnected(it) }
+                    device?.let { usbDevice ->
+                        if (isPrinterDevice) {
+                            UsbDiagnosticHelper.dispatchUsbPrinterConnected(usbDevice)
+                        } else {
+                            fragment?.onCameraConnected(usbDevice)
+                        }
+                    }
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    device?.let { fragment?.onCameraDisconnected(it) }
+                    device?.let { usbDevice ->
+                        if (isPrinterDevice) {
+                            UsbDiagnosticHelper.dispatchUsbPrinterDisconnected(usbDevice)
+                        } else {
+                            fragment?.onCameraDisconnected(usbDevice)
+                        }
+                    }
                 }
             }
         }
@@ -166,9 +184,9 @@ class MainActivity : AppCompatActivity() {
 
     fun applyKioskLockIfConfigured() {
         if (!KioskLockManager.isKioskLockEnabled(this)) return
-        // Không khóa/ghim màn hình khi còn camera USB chưa được cấp quyền
+        // Không khóa/ghim màn hình khi còn thiết bị USB (camera UVC hoặc máy in USB) chưa được cấp quyền
         // vì Lock Task Mode / Screen Pinning sẽ chặn hộp thoại xin quyền USB của hệ thống.
-        if (!UsbDiagnosticHelper.areAllConnectedCamerasPermitted(this)) {
+        if (!UsbDiagnosticHelper.areAllRequiredUsbDevicesPermitted(this)) {
             return
         }
         if (KioskLockManager.isDeviceOwner(this)) {

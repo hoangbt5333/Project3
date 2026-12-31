@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -30,6 +31,8 @@ import com.example.testcamera.print.PrintPhase
 import com.example.testcamera.print.PrintResult
 import com.example.testcamera.print.PrinterProvider
 import com.example.testcamera.print.PrinterStatus
+import com.example.testcamera.print.TranscriptDocumentBuilder
+import com.example.testcamera.print.TranscriptPdfGenerator
 import com.example.testcamera.print.TranscriptPrintService
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +44,31 @@ class AdminDashboardFragment : Fragment() {
     private var lockPollRunnable: Runnable? = null
     private var isLockTransitionInProgress = false
     private var expectedLockStateAfterTransition: Boolean? = null
+
+    private val exportTestPdfLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        val printer = PrinterProvider.getActivePrinter()
+        val nowMs = System.currentTimeMillis()
+        val jobCode = TranscriptDocumentBuilder.generateJobCode(nowMs)
+        runCatching {
+            ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                TranscriptPdfGenerator.writeTestPagePdf(
+                    outputStream = out,
+                    jobCode = jobCode,
+                    printerMode = printer.modeName,
+                    isVirtual = printer.isVirtual,
+                    nowMs = nowMs
+                )
+            } ?: error("Không mở được luồng ghi file.")
+        }.onSuccess {
+            Toast.makeText(ctx, "Đã xuất PDF trang thử ($jobCode)", Toast.LENGTH_LONG).show()
+        }.onFailure { err ->
+            Toast.makeText(ctx, "Không xuất được PDF thử: ${err.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -153,6 +181,16 @@ class AdminDashboardFragment : Fragment() {
         view.findViewById<Button>(R.id.btnAdminPrinterLogs)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
             showPrinterLogsDialog()
+        }
+        view.findViewById<Button>(R.id.btnAdminPrinterExportPdf)?.setOnClickListener {
+            KioskSessionManager.touchInactivity()
+            val ctx = context ?: return@setOnClickListener
+            val fileName = "kiosk_test_${TranscriptDocumentBuilder.generateJobCode()}.pdf"
+            runCatching {
+                exportTestPdfLauncher.launch(fileName)
+            }.onFailure {
+                Toast.makeText(ctx, "Không mở được trình lưu file khi đang khóa màn hình.", Toast.LENGTH_LONG).show()
+            }
         }
 
         // Session timeout & countdown listeners
@@ -512,10 +550,17 @@ class AdminDashboardFragment : Fragment() {
 
     private fun updatePrinterStatusCard(rootView: View) {
         val ctx = context ?: return
+        val tvTitle = rootView.findViewById<TextView>(R.id.tvAdminPrinterTitle)
         val tvStatus = rootView.findViewById<TextView>(R.id.tvAdminPrinterStatus) ?: return
         val tvStats = rootView.findViewById<TextView>(R.id.tvAdminPrinterStats) ?: return
+        val btnCondition = rootView.findViewById<Button>(R.id.btnAdminPrinterCondition)
 
         val printer = PrinterProvider.getActivePrinter()
+        tvTitle?.text = if (printer.isVirtual) {
+            "Máy in Kiosk (Máy in ảo)"
+        } else {
+            "Máy in Kiosk (${printer.modeName})"
+        }
         val status = printer.getStatus()
         tvStatus.text = "● ${status.displayName} • Chế độ: ${printer.modeName}"
         val colorRes = when (status) {
@@ -523,28 +568,39 @@ class AdminDashboardFragment : Fragment() {
             PrinterStatus.BUSY -> R.color.status_warning
             PrinterStatus.OUT_OF_PAPER,
             PrinterStatus.PAPER_JAM,
-            PrinterStatus.OFFLINE -> R.color.status_error
+            PrinterStatus.OFFLINE,
+            PrinterStatus.NO_DEVICE,
+            PrinterStatus.PERMISSION_REQUIRED,
+            PrinterStatus.DISCONNECTED,
+            PrinterStatus.TIMEOUT -> R.color.status_error
         }
         tvStatus.setTextColor(ContextCompat.getColor(ctx, colorRes))
 
-        val virtual = PrinterProvider.virtualPrinter
-        tvStats.text = "${virtual.getTotalJobsCompleted()} lệnh hoàn tất • ${virtual.getTotalPagesPrinted()} trang A4"
+        btnCondition?.isEnabled = printer.supportsSimulatedStatus
+        btnCondition?.alpha = if (printer.supportsSimulatedStatus) 1.0f else 0.5f
+
+        tvStats.text = "${printer.getTotalJobsCompleted()} lệnh hoàn tất • ${printer.getTotalPagesPrinted()} trang A4"
     }
 
     private fun showPrinterStatusDialog(rootView: View) {
         val ctx = context ?: return
+        val printer = PrinterProvider.getActivePrinter()
+        if (!printer.supportsSimulatedStatus) {
+            Toast.makeText(ctx, "Máy in hiện tại không hỗ trợ giả lập trạng thái.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val statuses = PrinterStatus.values()
         val labels = statuses.map { status ->
             if (status.isReady) "${status.displayName} (Bình thường)" else "${status.displayName} (Giả lập lỗi)"
         }.toTypedArray()
-        val currentIdx = statuses.indexOf(PrinterProvider.virtualPrinter.getStatus()).coerceAtLeast(0)
+        val currentIdx = statuses.indexOf(printer.getStatus()).coerceAtLeast(0)
 
         AlertDialog.Builder(ctx)
             .setTitle("Trạng thái máy in ảo")
             .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
                 KioskSessionManager.touchInactivity()
                 val chosen = statuses[which]
-                PrinterProvider.virtualPrinter.setSimulatedStatus(chosen)
+                printer.setSimulatedStatus(chosen)
                 updatePrinterStatusCard(rootView)
                 Toast.makeText(ctx, "Đã đặt máy in: ${chosen.displayName}", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
@@ -584,7 +640,8 @@ class AdminDashboardFragment : Fragment() {
 
     private fun showPrinterLogsDialog() {
         val ctx = context ?: return
-        val logs = PrinterProvider.virtualPrinter.getRecentLogs()
+        val printer = PrinterProvider.getActivePrinter()
+        val logs = printer.getRecentLogs()
         val formatter = SimpleDateFormat("HH:mm:ss dd/MM", Locale.US)
 
         val message = if (logs.isEmpty()) {
@@ -612,9 +669,9 @@ class AdminDashboardFragment : Fragment() {
             }
             .setNeutralButton("Xóa log") { _, _ ->
                 KioskSessionManager.touchInactivity()
-                PrinterProvider.virtualPrinter.clearLogs()
+                printer.clearLogs()
                 view?.let { updatePrinterStatusCard(it) }
-                Toast.makeText(ctx, "Đã xóa nhật ký máy in ảo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Đã xóa nhật ký máy in", Toast.LENGTH_SHORT).show()
             }
             .show()
     }

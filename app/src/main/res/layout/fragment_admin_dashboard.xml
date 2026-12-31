@@ -500,6 +500,7 @@
                         android:paddingEnd="12dp">
 
                         <TextView
+                            android:id="@+id/tvAdminPrinterTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Máy in Kiosk (Máy in ảo)"
@@ -573,6 +574,18 @@
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnAdminPrinterExportPdf"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/btn_hust_outline"
+                    android:text="Lưu PDF trang thử (kiểm tra A4 / font tiếng Việt)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/hust_red"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Account Management Table -->

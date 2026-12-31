@@ -130,7 +130,12 @@ class TranscriptPrintTest {
     @Test
     fun testVirtualPrinterHappyPathAndAnonymousLogs() {
         var fakeTime = 1000L
-        val printer = VirtualPdfPrinter(stepDelayMs = 0L, maxLogEntries = 3, clock = { fakeTime += 100; fakeTime })
+        val printer = VirtualPdfPrinter(
+            stepDelayMs = 0L,
+            maxLogEntries = 3,
+            clock = { fakeTime += 100; fakeTime },
+            pdfValidator = { null }
+        )
 
         val job = PrintJob(
             jobId = "BD-TEST-0001",
@@ -174,7 +179,7 @@ class TranscriptPrintTest {
 
     @Test
     fun testVirtualPrinterSimulatedErrors() {
-        val printer = VirtualPdfPrinter(stepDelayMs = 0L)
+        val printer = VirtualPdfPrinter(stepDelayMs = 0L, pdfValidator = { null })
         val job = PrintJob(
             jobId = "BD-ERR-0001",
             pdfFilePath = "/cache/print_jobs/err.pdf",
@@ -188,7 +193,11 @@ class TranscriptPrintTest {
             PrinterStatus.OFFLINE,
             PrinterStatus.BUSY,
             PrinterStatus.OUT_OF_PAPER,
-            PrinterStatus.PAPER_JAM
+            PrinterStatus.PAPER_JAM,
+            PrinterStatus.NO_DEVICE,
+            PrinterStatus.PERMISSION_REQUIRED,
+            PrinterStatus.DISCONNECTED,
+            PrinterStatus.TIMEOUT
         )
         for (status in faultStatuses) {
             printer.setSimulatedStatus(status)
@@ -204,7 +213,7 @@ class TranscriptPrintTest {
 
     @Test
     fun testVirtualPrinterCancellation() {
-        val printer = VirtualPdfPrinter(stepDelayMs = 0L)
+        val printer = VirtualPdfPrinter(stepDelayMs = 0L, pdfValidator = { null })
         val job = PrintJob(
             jobId = "BD-CANCEL-0001",
             pdfFilePath = "/cache/print_jobs/cancel.pdf",
@@ -225,5 +234,101 @@ class TranscriptPrintTest {
         assertTrue(result is PrintResult.Cancelled)
         assertEquals(0, printer.getTotalJobsCompleted())
         assertEquals(PrintPhase.CANCELLED, printer.getRecentLogs().first().finalPhase)
+    }
+
+    @Test
+    fun testPaginateByHeightHandlesWrappedRowsAndExtraSummaryPage() {
+        val entries = (1..5).map { i ->
+            TranscriptEntry("S1", "20252", "IT%04d".format(i), "Môn $i", 2, "A", 8.5f)
+        }
+
+        // Trang 1 vừa 100pt (mỗi dòng 40pt -> 2 dòng = 80pt), trang sau vừa 120pt (3 dòng = 120pt).
+        // Trang cuối đầy 120pt nên summaryBlock (40pt) phải tách sang trang phụ.
+        val result = TranscriptDocumentBuilder.paginateByHeight(
+            entries = entries,
+            firstPageMaxHeightPt = 100f,
+            nextPageMaxHeightPt = 120f,
+            summaryBlockHeightPt = 40f,
+            measureRowHeightPt = { 40f }
+        )
+        assertEquals(2, result.pages.size)
+        assertEquals(2, result.pages[0].size)
+        assertEquals(3, result.pages[1].size)
+        assertTrue(result.requiresExtraSummaryPage)
+
+        // Khi trang cuối còn đủ chỗ cho khối tổng kết thì không cần trang phụ.
+        val fitsResult = TranscriptDocumentBuilder.paginateByHeight(
+            entries = entries,
+            firstPageMaxHeightPt = 100f,
+            nextPageMaxHeightPt = 170f,
+            summaryBlockHeightPt = 40f,
+            measureRowHeightPt = { 40f }
+        )
+        assertEquals(2, fitsResult.pages.size)
+        assertFalse(fitsResult.requiresExtraSummaryPage)
+    }
+
+    @Test
+    fun testVirtualPrinterFailClosedOnInvalidPdf() {
+        val missingFilePrinter = VirtualPdfPrinter(stepDelayMs = 0L)
+        val missingJob = PrintJob(
+            jobId = "BD-MISSING-0001",
+            pdfFilePath = "/path/does/not/exist/missing.pdf",
+            pageCount = 1,
+            copies = 1,
+            semesterLabel = "Tất cả học kỳ",
+            createdAtMs = 1000L
+        )
+        val missingResult = missingFilePrinter.print(missingJob)
+        assertTrue(missingResult is PrintResult.Failure)
+        assertEquals(0, missingFilePrinter.getTotalJobsCompleted())
+        assertEquals(PrintPhase.FAILED, missingFilePrinter.getRecentLogs().first().finalPhase)
+
+        val mismatchPrinter = VirtualPdfPrinter(
+            stepDelayMs = 0L,
+            pdfValidator = { "Số trang PDF không khớp (2/1)." }
+        )
+        val mismatchResult = mismatchPrinter.print(missingJob.copy(jobId = "BD-MISMATCH-0001"))
+        assertTrue(mismatchResult is PrintResult.Failure)
+        assertTrue((mismatchResult as PrintResult.Failure).message.contains("không khớp"))
+        assertEquals(0, mismatchPrinter.getTotalJobsCompleted())
+    }
+
+    @Test
+    fun testVirtualPrinterMidPrintUsbDisconnect() {
+        val printer = VirtualPdfPrinter(stepDelayMs = 0L, pdfValidator = { null })
+        val job = PrintJob(
+            jobId = "BD-USB-DROP-0001",
+            pdfFilePath = "/cache/print_jobs/drop.pdf",
+            pageCount = 2,
+            copies = 1,
+            semesterLabel = "Tất cả học kỳ",
+            createdAtMs = 1000L
+        )
+        val result = printer.print(
+            job = job,
+            onProgress = { progress ->
+                if (progress.phase == PrintPhase.SPOOLING) {
+                    printer.setSimulatedStatus(PrinterStatus.DISCONNECTED)
+                }
+            }
+        )
+        assertTrue(result is PrintResult.Failure)
+        assertEquals(PrinterStatus.DISCONNECTED, (result as PrintResult.Failure).status)
+        assertEquals(0, printer.getTotalJobsCompleted())
+        assertEquals(PrintPhase.FAILED, printer.getRecentLogs().first().finalPhase)
+    }
+
+    @Test
+    fun testMultiPageMockStudentDataExists() {
+        val student = StudentRepository.findStudentById("20231011")!!
+        val grades = GradeRepository.getGradesByStudentId("20231011")
+        assertTrue(grades.size >= 25)
+        assertTrue(grades.any { it.score == null })
+        assertTrue(grades.any { it.subjectName.length >= 50 })
+
+        val doc = TranscriptDocumentBuilder.build(student, grades, isVirtualMode = true)
+        assertNotNull(doc)
+        assertTrue(doc!!.pages.size >= 2)
     }
 }

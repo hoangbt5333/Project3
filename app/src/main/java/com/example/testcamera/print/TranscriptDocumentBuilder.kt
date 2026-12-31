@@ -126,6 +126,59 @@ object TranscriptDocumentBuilder {
     }
 
     /**
+     * Kết quả phân trang theo chiều cao thực tế (pt) của từng dòng học phần.
+     * [requiresExtraSummaryPage] = true nếu trang cuối không còn đủ chỗ cho khối tổng kết GPA/TC.
+     */
+    data class HeightPaginationResult(
+        val pages: List<List<TranscriptEntry>>,
+        val requiresExtraSummaryPage: Boolean
+    )
+
+    /**
+     * Phân trang thuần Kotlin theo chiều cao thực tế để tránh tràn footer hoặc mất khối GPA
+     * khi nhiều tên học phần xuống dòng.
+     */
+    fun paginateByHeight(
+        entries: List<TranscriptEntry>,
+        firstPageMaxHeightPt: Float,
+        nextPageMaxHeightPt: Float,
+        summaryBlockHeightPt: Float,
+        measureRowHeightPt: (TranscriptEntry) -> Float
+    ): HeightPaginationResult {
+        if (entries.isEmpty()) return HeightPaginationResult(emptyList(), false)
+        require(firstPageMaxHeightPt > 0f) { "firstPageMaxHeightPt must be > 0" }
+        require(nextPageMaxHeightPt > 0f) { "nextPageMaxHeightPt must be > 0" }
+        require(summaryBlockHeightPt >= 0f) { "summaryBlockHeightPt must be >= 0" }
+
+        val pages = mutableListOf<List<TranscriptEntry>>()
+        var currentPage = mutableListOf<TranscriptEntry>()
+        var currentHeight = 0f
+        var maxHeight = firstPageMaxHeightPt
+
+        for (entry in entries) {
+            val rowHeight = measureRowHeightPt(entry).coerceAtLeast(1f)
+            if (currentPage.isNotEmpty() && currentHeight + rowHeight > maxHeight) {
+                pages.add(currentPage.toList())
+                currentPage = mutableListOf()
+                currentHeight = 0f
+                maxHeight = nextPageMaxHeightPt
+            }
+            currentPage.add(entry)
+            currentHeight += rowHeight
+        }
+
+        if (currentPage.isNotEmpty()) {
+            pages.add(currentPage.toList())
+        }
+
+        val needsExtraSummaryPage = currentHeight + summaryBlockHeightPt > maxHeight
+        return HeightPaginationResult(
+            pages = pages,
+            requiresExtraSummaryPage = needsExtraSummaryPage
+        )
+    }
+
+    /**
      * Sinh mã phiếu in ngắn gọn để hiển thị trên bản in và nhật ký vận hành.
      */
     fun generateJobCode(

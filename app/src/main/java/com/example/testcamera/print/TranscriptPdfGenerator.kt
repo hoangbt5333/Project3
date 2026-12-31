@@ -10,16 +10,27 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
 import com.example.testcamera.data.TranscriptEntry
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
+ * Kết quả xuất PDF bảng điểm gồm file và số trang thực tế sau khi phân trang theo chiều cao.
+ */
+data class GeneratedPdfResult(
+    val file: File,
+    val rowPages: List<List<TranscriptEntry>>,
+    val pageCount: Int
+)
+
+/**
  * Tạo file PDF khổ A4 (595 x 842 pt) từ [TranscriptPrintDocument] bằng Android PdfDocument.
- * Mọi file chỉ được lưu trong thư mục riêng [Context.getCacheDir]/print_jobs và được xóa khi thoát phiên.
+ * Mọi file tạm chỉ được lưu trong thư mục riêng [Context.getCacheDir]/print_jobs và được xóa khi thoát phiên.
  */
 object TranscriptPdfGenerator {
 
@@ -29,6 +40,14 @@ object TranscriptPdfGenerator {
     private const val MARGIN_TOP = 34f
     private const val MARGIN_BOTTOM = 44f
     private const val CONTENT_WIDTH = PAGE_WIDTH_PT - MARGIN_X * 2f // 523 pt
+    private const val FOOTER_TOP_Y = PAGE_HEIGHT_PT - MARGIN_BOTTOM + 8f // 806 pt
+    private const val CONTENT_BOTTOM_Y = FOOTER_TOP_Y - 8f // 798 pt
+    private const val FIRST_PAGE_TABLE_TOP_Y = MARGIN_TOP + 84f + 78f + 24f // 220 pt
+    private const val NEXT_PAGE_TABLE_TOP_Y = MARGIN_TOP + 32f + 24f // 90 pt
+    private const val SUMMARY_BLOCK_TOP_GAP = 12f
+    private const val SUMMARY_BLOCK_HEIGHT = 46f
+    private const val SUMMARY_TOTAL_HEIGHT = SUMMARY_BLOCK_TOP_GAP + SUMMARY_BLOCK_HEIGHT // 58 pt
+    private const val SUBJECT_MAX_LINES = 3
 
     private const val CACHE_SUBDIR = "print_jobs"
 
@@ -46,7 +65,10 @@ object TranscriptPdfGenerator {
     private val COL_WIDTHS = floatArrayOf(34f, 56f, 68f, 207f, 36f, 60f, 62f)
     private val COL_HEADERS = arrayOf("STT", "Học kỳ", "Mã HP", "Tên học phần", "TC", "Điểm chữ", "Điểm số")
 
-    private val dateTimeFormat = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US)
+    // SimpleDateFormat không thread-safe nên tạo mới mỗi lần format.
+    private fun formatTimestamp(ms: Long): String {
+        return SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US).format(Date(ms))
+    }
 
     fun getPrintCacheDir(context: Context): File {
         val dir = File(context.cacheDir, CACHE_SUBDIR)
@@ -56,19 +78,43 @@ object TranscriptPdfGenerator {
         return dir
     }
 
+    fun listJobFiles(context: Context): List<File> {
+        val dir = File(context.cacheDir, CACHE_SUBDIR)
+        if (!dir.exists()) return emptyList()
+        return dir.listFiles()?.filter { it.isFile }.orEmpty()
+    }
+
     /**
      * Xuất [TranscriptPrintDocument] ra file PDF A4 trong cache nội bộ của app.
+     * Phân trang theo chiều cao thực tế (pt) để không tràn footer hoặc mất khối tổng kết GPA/TC.
      */
-    fun generateTranscriptPdf(context: Context, doc: TranscriptPrintDocument): File {
+    fun generateTranscriptPdf(context: Context, doc: TranscriptPrintDocument): GeneratedPdfResult {
         val outputFile = File(getPrintCacheDir(context), "transcript_${doc.jobCode}.pdf")
         val pdfDocument = PdfDocument()
 
-        try {
-            val totalPages = doc.pages.size.coerceAtLeast(1)
-            var runningIndex = 1
-            val printedAtText = dateTimeFormat.format(Date(doc.generatedAtMs))
+        val subjectPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_TEXT_PRIMARY
+            textSize = 8.5f
+        }
+        val subjectColWidth = (COL_WIDTHS[3] - 10f).toInt().coerceAtLeast(60)
+        val pagination = TranscriptDocumentBuilder.paginateByHeight(
+            entries = doc.entries,
+            firstPageMaxHeightPt = CONTENT_BOTTOM_Y - FIRST_PAGE_TABLE_TOP_Y,
+            nextPageMaxHeightPt = CONTENT_BOTTOM_Y - NEXT_PAGE_TABLE_TOP_Y,
+            summaryBlockHeightPt = SUMMARY_TOTAL_HEIGHT,
+            measureRowHeightPt = { entry ->
+                val layout = buildSubjectLayout(entry.subjectName, subjectPaint, subjectColWidth)
+                maxOf(22f, layout.height + 10f)
+            }
+        )
+        val rowPages = if (pagination.pages.isEmpty()) listOf(emptyList()) else pagination.pages
+        val totalPages = rowPages.size + if (pagination.requiresExtraSummaryPage) 1 else 0
 
-            doc.pages.forEachIndexed { pageIdx, rows ->
+        try {
+            var runningIndex = 1
+            val printedAtText = formatTimestamp(doc.generatedAtMs)
+
+            rowPages.forEachIndexed { pageIdx, rows ->
                 val pageInfo = PdfDocument.PageInfo.Builder(
                     PAGE_WIDTH_PT,
                     PAGE_HEIGHT_PT,
@@ -81,18 +127,18 @@ object TranscriptPdfGenerator {
                 canvas.drawColor(Color.WHITE)
 
                 var cursorY = MARGIN_TOP
-                if (pageIdx == 0) {
-                    cursorY = drawFirstPageHeader(canvas, doc, cursorY)
+                cursorY = if (pageIdx == 0) {
+                    drawFirstPageHeader(canvas, doc, cursorY)
                 } else {
-                    cursorY = drawContinuationHeader(canvas, doc, cursorY)
+                    drawContinuationHeader(canvas, doc, cursorY)
                 }
 
                 cursorY = drawTableHeader(canvas, cursorY)
-                cursorY = drawTableRows(canvas, rows, runningIndex, cursorY)
+                cursorY = drawTableRows(canvas, rows, runningIndex, cursorY, subjectPaint, subjectColWidth)
                 runningIndex += rows.size
 
-                if (pageIdx == totalPages - 1) {
-                    drawSummaryBlock(canvas, doc, cursorY + 12f)
+                if (pageIdx == rowPages.lastIndex && !pagination.requiresExtraSummaryPage) {
+                    drawSummaryBlock(canvas, doc, cursorY + SUMMARY_BLOCK_TOP_GAP)
                 }
 
                 if (doc.isVirtualMode) {
@@ -103,10 +149,39 @@ object TranscriptPdfGenerator {
                 pdfDocument.finishPage(page)
             }
 
+            if (pagination.requiresExtraSummaryPage) {
+                val pageNumber = rowPages.size + 1
+                val pageInfo = PdfDocument.PageInfo.Builder(
+                    PAGE_WIDTH_PT,
+                    PAGE_HEIGHT_PT,
+                    pageNumber
+                ).create()
+                val page = pdfDocument.startPage(pageInfo)
+                val canvas = page.canvas
+                canvas.drawColor(Color.WHITE)
+
+                val cursorY = drawContinuationHeader(canvas, doc, MARGIN_TOP)
+                drawSummaryBlock(canvas, doc, cursorY + SUMMARY_BLOCK_TOP_GAP)
+
+                if (doc.isVirtualMode) {
+                    drawVirtualWatermark(canvas)
+                }
+
+                drawFooter(canvas, doc.jobCode, printedAtText, pageNumber, totalPages, doc.isVirtualMode)
+                pdfDocument.finishPage(page)
+            }
+
             FileOutputStream(outputFile).use { fos ->
                 pdfDocument.writeTo(fos)
             }
-            return outputFile
+            return GeneratedPdfResult(
+                file = outputFile,
+                rowPages = rowPages,
+                pageCount = totalPages
+            )
+        } catch (t: Throwable) {
+            cleanupJobFile(outputFile)
+            throw t
         } finally {
             pdfDocument.close()
         }
@@ -119,11 +194,33 @@ object TranscriptPdfGenerator {
         context: Context,
         jobCode: String,
         printerMode: String,
+        isVirtual: Boolean = true,
         nowMs: Long = System.currentTimeMillis()
     ): File {
         val outputFile = File(getPrintCacheDir(context), "test_${jobCode}.pdf")
-        val pdfDocument = PdfDocument()
+        try {
+            FileOutputStream(outputFile).use { fos ->
+                writeTestPagePdf(fos, jobCode, printerMode, isVirtual, nowMs)
+            }
+            return outputFile
+        } catch (t: Throwable) {
+            cleanupJobFile(outputFile)
+            throw t
+        }
+    }
 
+    /**
+     * Ghi trực tiếp trang in thử A4 (không chứa dữ liệu cá nhân) vào [outputStream],
+     * dùng cho xuất PDF kiểm tra layout/font tiếng Việt qua Storage Access Framework.
+     */
+    fun writeTestPagePdf(
+        outputStream: OutputStream,
+        jobCode: String,
+        printerMode: String,
+        isVirtual: Boolean,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val pdfDocument = PdfDocument()
         try {
             val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH_PT, PAGE_HEIGHT_PT, 1).create()
             val page = pdfDocument.startPage(pageInfo)
@@ -150,30 +247,27 @@ object TranscriptPdfGenerator {
                 color = COLOR_TEXT_PRIMARY
                 textSize = 12f
             }
+            val formattedNow = formatTimestamp(nowMs)
             var y = MARGIN_TOP + 112f
             val lines = listOf(
                 "Mã lệnh in thử: $jobCode",
                 "Chế độ máy in: $printerMode",
                 "Khổ giấy chuẩn: A4 (595 x 842 pt)",
-                "Thời gian tạo: ${dateTimeFormat.format(Date(nowMs))}",
+                "Thời gian tạo: $formattedNow",
                 "Nội dung: Kiểm tra font tiếng Việt (Ă Â Đ Ê Ô Ơ Ư - sắc huyền hỏi ngã nặng).",
                 "Bảo mật: Trang thử nghiệm không chứa thông tin sinh viên hay dữ liệu sinh trắc học."
             )
             lines.forEach { line ->
-                canvas.drawText(line, MARGIN_X + 12f, y, bodyPaint)
+                drawEllipsizedText(canvas, line, MARGIN_X + 12f, y, CONTENT_WIDTH - 24f, bodyPaint)
                 y += 26f
             }
 
-            if (printerMode == VirtualPdfPrinter.MODE_VIRTUAL) {
+            if (isVirtual) {
                 drawVirtualWatermark(canvas)
             }
-            drawFooter(canvas, jobCode, dateTimeFormat.format(Date(nowMs)), 1, 1, printerMode == VirtualPdfPrinter.MODE_VIRTUAL)
+            drawFooter(canvas, jobCode, formattedNow, 1, 1, isVirtual)
             pdfDocument.finishPage(page)
-
-            FileOutputStream(outputFile).use { fos ->
-                pdfDocument.writeTo(fos)
-            }
-            return outputFile
+            pdfDocument.writeTo(outputStream)
         } finally {
             pdfDocument.close()
         }
@@ -267,15 +361,17 @@ object TranscriptPdfGenerator {
 
         val col1X = MARGIN_X + 12f
         val col2X = MARGIN_X + 275f
+        val col1MaxRight = col2X - 10f
+        val col2MaxRight = MARGIN_X + CONTENT_WIDTH - 10f
 
-        drawKeyValue(canvas, "Họ và tên:", doc.studentName, col1X, y + 19f, 56f, labelPaint, valuePaint)
-        drawKeyValue(canvas, "MSSV:", doc.studentId, col2X, y + 19f, 46f, labelPaint, valuePaint)
+        drawKeyValue(canvas, "Họ và tên:", doc.studentName, col1X, y + 19f, 56f, col1MaxRight, labelPaint, valuePaint)
+        drawKeyValue(canvas, "MSSV:", doc.studentId, col2X, y + 19f, 46f, col2MaxRight, labelPaint, valuePaint)
 
-        drawKeyValue(canvas, "Lớp:", doc.className, col1X, y + 36f, 56f, labelPaint, valuePaint)
-        drawKeyValue(canvas, "Khoa:", doc.faculty, col2X, y + 36f, 46f, labelPaint, valuePaint)
+        drawKeyValue(canvas, "Lớp:", doc.className, col1X, y + 36f, 56f, col1MaxRight, labelPaint, valuePaint)
+        drawKeyValue(canvas, "Khoa:", doc.faculty, col2X, y + 36f, 46f, col2MaxRight, labelPaint, valuePaint)
 
-        drawKeyValue(canvas, "Phạm vi in:", doc.semesterLabel, col1X, y + 53f, 56f, labelPaint, valuePaint)
-        drawKeyValue(canvas, "Số học phần:", "${doc.entries.size} học phần", col2X, y + 53f, 66f, labelPaint, valuePaint)
+        drawKeyValue(canvas, "Phạm vi in:", doc.semesterLabel, col1X, y + 53f, 56f, col1MaxRight, labelPaint, valuePaint)
+        drawKeyValue(canvas, "Số học phần:", "${doc.entries.size} học phần", col2X, y + 53f, 66f, col2MaxRight, labelPaint, valuePaint)
 
         return y + 78f
     }
@@ -290,7 +386,14 @@ object TranscriptPdfGenerator {
             textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("BẢNG ĐIỂM HỌC TẬP (TIẾP THEO) — ${doc.studentName} (${doc.studentId})", MARGIN_X, startY + 14f, paint)
+        drawEllipsizedText(
+            canvas = canvas,
+            text = "BẢNG ĐIỂM HỌC TẬP (TIẾP THEO) — ${doc.studentName} (${doc.studentId})",
+            x = MARGIN_X,
+            y = startY + 14f,
+            maxWidth = CONTENT_WIDTH,
+            paint = paint
+        )
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_HUST_GOLD
@@ -307,11 +410,49 @@ object TranscriptPdfGenerator {
         x: Float,
         y: Float,
         valueOffset: Float,
+        maxRightX: Float,
         labelPaint: Paint,
         valuePaint: Paint
     ) {
         canvas.drawText(label, x, y, labelPaint)
-        canvas.drawText(value, x + valueOffset, y, valuePaint)
+        val valueX = x + valueOffset
+        drawEllipsizedText(canvas, value, valueX, y, (maxRightX - valueX).coerceAtLeast(24f), valuePaint)
+    }
+
+    private fun drawEllipsizedText(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        maxWidth: Float,
+        paint: Paint
+    ) {
+        val ellipsized = TextUtils.ellipsize(
+            text,
+            TextPaint(paint),
+            maxWidth.coerceAtLeast(16f),
+            TextUtils.TruncateAt.END
+        )
+        canvas.drawText(ellipsized, 0, ellipsized.length, x, y, paint)
+    }
+
+    private fun buildSubjectLayout(
+        subjectName: String,
+        subjectPaint: TextPaint,
+        subjectColWidth: Int
+    ): StaticLayout {
+        return StaticLayout.Builder.obtain(
+            subjectName,
+            0,
+            subjectName.length,
+            subjectPaint,
+            subjectColWidth
+        )
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(1f, 1.0f)
+            .setMaxLines(SUBJECT_MAX_LINES)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
     }
 
     private fun drawTableHeader(canvas: Canvas, startY: Float): Float {
@@ -348,7 +489,9 @@ object TranscriptPdfGenerator {
         canvas: Canvas,
         rows: List<TranscriptEntry>,
         startIndex: Int,
-        startY: Float
+        startY: Float,
+        subjectPaint: TextPaint,
+        subjectColWidth: Int
     ): Float {
         val rowAltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_ROW_ALT }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -367,26 +510,10 @@ object TranscriptPdfGenerator {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val subjectPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_TEXT_PRIMARY
-            textSize = 8.5f
-        }
 
         var y = startY
         rows.forEachIndexed { idx, entry ->
-            val subjectColWidth = (COL_WIDTHS[3] - 10f).toInt().coerceAtLeast(60)
-            val layout = StaticLayout.Builder.obtain(
-                entry.subjectName,
-                0,
-                entry.subjectName.length,
-                subjectPaint,
-                subjectColWidth
-            )
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(1f, 1.0f)
-                .setMaxLines(2)
-                .build()
-
+            val layout = buildSubjectLayout(entry.subjectName, subjectPaint, subjectColWidth)
             val rowHeight = maxOf(22f, layout.height + 10f)
 
             if (idx % 2 == 1) {
@@ -442,9 +569,7 @@ object TranscriptPdfGenerator {
     }
 
     private fun drawSummaryBlock(canvas: Canvas, doc: TranscriptPrintDocument, startY: Float) {
-        if (startY + 56f > PAGE_HEIGHT_PT - MARGIN_BOTTOM) return
-
-        val rect = RectF(MARGIN_X, startY, MARGIN_X + CONTENT_WIDTH, startY + 46f)
+        val rect = RectF(MARGIN_X, startY, MARGIN_X + CONTENT_WIDTH, startY + SUMMARY_BLOCK_HEIGHT)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_INFO_BG }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_HUST_RED
@@ -498,7 +623,7 @@ object TranscriptPdfGenerator {
         totalPages: Int,
         isVirtualMode: Boolean
     ) {
-        val footerTop = PAGE_HEIGHT_PT - MARGIN_BOTTOM + 8f
+        val footerTop = FOOTER_TOP_Y
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_BORDER
             strokeWidth = 0.7f

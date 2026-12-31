@@ -7,8 +7,20 @@ package com.example.testcamera.print
 interface TranscriptPrinter {
     val modeName: String
     val isVirtual: Boolean
+    val supportsSimulatedStatus: Boolean
+        get() = false
 
     fun getStatus(): PrinterStatus
+
+    fun setSimulatedStatus(status: PrinterStatus) {}
+
+    fun getRecentLogs(): List<PrintLogEntry> = emptyList()
+
+    fun getTotalJobsCompleted(): Int = 0
+
+    fun getTotalPagesPrinted(): Int = 0
+
+    fun clearLogs() {}
 
     fun print(
         job: PrintJob,

@@ -25,11 +25,12 @@ import com.example.testcamera.print.PrintResult
 import com.example.testcamera.print.PrinterProvider
 import com.example.testcamera.print.PrinterStatus
 import com.example.testcamera.print.TranscriptDocumentBuilder
-import com.example.testcamera.print.TranscriptPdfGenerator
 import com.example.testcamera.print.TranscriptPrintDocument
 import com.example.testcamera.print.TranscriptPrintService
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class TranscriptPrintFragment : Fragment() {
 
@@ -42,9 +43,13 @@ class TranscriptPrintFragment : Fragment() {
     private var currentPdfFile: File? = null
     private var pdfFileDescriptor: ParcelFileDescriptor? = null
     private var pdfRenderer: PdfRenderer? = null
+    private val rendererLock = Any()
     private var currentPageIndex: Int = 0
     private var currentPreviewBitmap: Bitmap? = null
     private var isPrinting: Boolean = false
+    private val previewVersion = AtomicInteger(0)
+    private val pageRenderVersion = AtomicInteger(0)
+    private val previewExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -116,7 +121,7 @@ class TranscriptPrintFragment : Fragment() {
         }
         view.findViewById<Button>(R.id.btnNextPage)?.setOnClickListener {
             KioskSessionManager.touchInactivity()
-            val pageCount = pdfRenderer?.pageCount ?: 0
+            val pageCount = synchronized(rendererLock) { pdfRenderer?.pageCount ?: 0 }
             if (currentPageIndex < pageCount - 1) {
                 currentPageIndex++
                 renderCurrentPdfPage(view)
@@ -166,9 +171,16 @@ class TranscriptPrintFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        previewVersion.incrementAndGet()
+        pageRenderVersion.incrementAndGet()
         TranscriptPrintService.cancelActiveJob()
         cleanupPreviewAndFiles()
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        previewExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun renderSemesterChips(rootView: View) {
@@ -230,7 +242,7 @@ class TranscriptPrintFragment : Fragment() {
             return
         }
         val gpa4 = doc.gpaScale4?.let { String.format(Locale.US, "%.2f", it) } ?: "—"
-        tvStats.text = "${doc.entries.size} HP • ${doc.totalCredits} TC • GPA $gpa4 • ${doc.pages.size} tr"
+        tvStats.text = "${doc.entries.size} HP • ${doc.totalCredits} TC • GPA $gpa4 • ${doc.totalPdfPages} tr"
     }
 
     private fun updatePrinterStatusBadge(rootView: View) {
@@ -243,114 +255,188 @@ class TranscriptPrintFragment : Fragment() {
             PrinterStatus.BUSY -> R.color.status_warning
             PrinterStatus.OUT_OF_PAPER,
             PrinterStatus.PAPER_JAM,
-            PrinterStatus.OFFLINE -> R.color.status_error
+            PrinterStatus.OFFLINE,
+            PrinterStatus.NO_DEVICE,
+            PrinterStatus.PERMISSION_REQUIRED,
+            PrinterStatus.DISCONNECTED,
+            PrinterStatus.TIMEOUT -> R.color.status_error
         }
         badge.setTextColor(ContextCompat.getColor(ctx, colorRes))
     }
 
     private fun rebuildPreview(rootView: View) {
         val ctx = context ?: return
+        val appContext = ctx.applicationContext
         val student = currentStudent ?: return
-
-        closePdfRenderer()
+        val gradesSnapshot = allGrades.toList()
+        val semesterSnapshot = selectedSemester
+        val version = previewVersion.incrementAndGet()
+        pageRenderVersion.incrementAndGet()
 
         val previousFile = currentPdfFile
-        val prepared = TranscriptPrintService.preparePreview(
-            context = ctx,
-            student = student,
-            allEntries = allGrades,
-            semesterFilter = selectedSemester,
-            previousFile = previousFile
-        )
+        currentPdfFile = null
+        currentDocument = null
+        currentPageIndex = 0
+        closePdfRenderer()
 
-        val scrollPreview = rootView.findViewById<View>(R.id.scrollPdfPreview)
-        val layoutEmpty = rootView.findViewById<View>(R.id.layoutEmptyPrintState)
-        val layoutPageNav = rootView.findViewById<View>(R.id.layoutPageNav)
         val btnPrint = rootView.findViewById<Button>(R.id.btnStartPrint)
+        btnPrint?.isEnabled = false
+        btnPrint?.alpha = 0.5f
 
-        when (prepared) {
-            is PreparedPrintOutput.EmptyTranscript -> {
-                currentDocument = null
-                currentPdfFile = null
-                currentPageIndex = 0
-                scrollPreview?.visibility = View.GONE
-                layoutPageNav?.visibility = View.GONE
-                layoutEmpty?.visibility = View.VISIBLE
-                btnPrint?.isEnabled = false
-                btnPrint?.alpha = 0.5f
-                updateSummaryStats(rootView)
+        previewExecutor.execute {
+            val prepared = runCatching {
+                TranscriptPrintService.preparePreview(
+                    context = appContext,
+                    student = student,
+                    allEntries = gradesSnapshot,
+                    semesterFilter = semesterSnapshot,
+                    previousFile = previousFile
+                )
+            }.getOrNull()
+
+            if (version != previewVersion.get()) {
+                if (prepared is PreparedPrintOutput.Ready) {
+                    TranscriptPrintService.requestDeleteFile(prepared.pdfFile)
+                }
+                return@execute
             }
-            is PreparedPrintOutput.Ready -> {
-                currentDocument = prepared.document
-                currentPdfFile = prepared.pdfFile
-                currentPageIndex = 0
-                scrollPreview?.visibility = View.VISIBLE
-                layoutPageNav?.visibility = View.VISIBLE
-                layoutEmpty?.visibility = View.GONE
-                btnPrint?.isEnabled = !isPrinting
-                btnPrint?.alpha = if (!isPrinting) 1.0f else 0.5f
-                updateSummaryStats(rootView)
-                openPdfRenderer(prepared.pdfFile, rootView)
+
+            activity?.runOnUiThread {
+                if (!isAdded || view == null || version != previewVersion.get()) {
+                    if (prepared is PreparedPrintOutput.Ready) {
+                        TranscriptPrintService.requestDeleteFile(prepared.pdfFile)
+                    }
+                    return@runOnUiThread
+                }
+
+                val scrollPreview = rootView.findViewById<View>(R.id.scrollPdfPreview)
+                val layoutEmpty = rootView.findViewById<View>(R.id.layoutEmptyPrintState)
+                val layoutPageNav = rootView.findViewById<View>(R.id.layoutPageNav)
+
+                when (prepared) {
+                    null, is PreparedPrintOutput.EmptyTranscript -> {
+                        currentDocument = null
+                        currentPdfFile = null
+                        currentPageIndex = 0
+                        scrollPreview?.visibility = View.GONE
+                        layoutPageNav?.visibility = View.GONE
+                        layoutEmpty?.visibility = View.VISIBLE
+                        btnPrint?.isEnabled = false
+                        btnPrint?.alpha = 0.5f
+                        updateSummaryStats(rootView)
+                    }
+                    is PreparedPrintOutput.Ready -> {
+                        currentDocument = prepared.document
+                        currentPdfFile = prepared.pdfFile
+                        currentPageIndex = 0
+                        scrollPreview?.visibility = View.VISIBLE
+                        layoutPageNav?.visibility = View.VISIBLE
+                        layoutEmpty?.visibility = View.GONE
+                        btnPrint?.isEnabled = !isPrinting
+                        btnPrint?.alpha = if (!isPrinting) 1.0f else 0.5f
+                        updateSummaryStats(rootView)
+                        openPdfRenderer(prepared.pdfFile, rootView, version)
+                    }
+                }
             }
         }
     }
 
-    private fun openPdfRenderer(file: File, rootView: View) {
-        try {
-            val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            val renderer = PdfRenderer(pfd)
-            pdfFileDescriptor = pfd
-            pdfRenderer = renderer
-            currentPageIndex = 0
-            renderCurrentPdfPage(rootView)
-        } catch (_: Exception) {
-            closePdfRenderer()
-            rootView.findViewById<View>(R.id.scrollPdfPreview)?.visibility = View.GONE
-            rootView.findViewById<View>(R.id.layoutEmptyPrintState)?.visibility = View.VISIBLE
+    private fun openPdfRenderer(file: File, rootView: View, version: Int) {
+        previewExecutor.execute {
+            val opened = runCatching {
+                val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                val renderer = PdfRenderer(pfd)
+                Pair(pfd, renderer)
+            }.getOrNull()
+
+            if (opened == null || version != previewVersion.get()) {
+                runCatching { opened?.second?.close() }
+                runCatching { opened?.first?.close() }
+                if (opened == null && version == previewVersion.get()) {
+                    activity?.runOnUiThread {
+                        if (!isAdded || view == null || version != previewVersion.get()) return@runOnUiThread
+                        closePdfRenderer()
+                        rootView.findViewById<View>(R.id.scrollPdfPreview)?.visibility = View.GONE
+                        rootView.findViewById<View>(R.id.layoutEmptyPrintState)?.visibility = View.VISIBLE
+                    }
+                }
+                return@execute
+            }
+
+            synchronized(rendererLock) {
+                pdfFileDescriptor = opened.first
+                pdfRenderer = opened.second
+            }
+            activity?.runOnUiThread {
+                if (!isAdded || view == null || version != previewVersion.get()) return@runOnUiThread
+                currentPageIndex = 0
+                renderCurrentPdfPage(rootView)
+            }
         }
     }
 
     private fun renderCurrentPdfPage(rootView: View) {
-        val renderer = pdfRenderer ?: return
-        val totalPages = renderer.pageCount
-        if (totalPages <= 0) return
-        val safeIndex = currentPageIndex.coerceIn(0, totalPages - 1)
-        currentPageIndex = safeIndex
+        val requestedIndex = currentPageIndex
+        val renderToken = pageRenderVersion.incrementAndGet()
 
-        val page = renderer.openPage(safeIndex)
-        try {
-            val scale = 2
-            val width = page.width * scale
-            val height = page.height * scale
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        previewExecutor.execute {
+            val rendered = synchronized(rendererLock) {
+                val renderer = pdfRenderer ?: return@synchronized null
+                val totalPages = renderer.pageCount
+                if (totalPages <= 0) return@synchronized null
+                val safeIndex = requestedIndex.coerceIn(0, totalPages - 1)
+                val page = renderer.openPage(safeIndex)
+                try {
+                    val scale = 2
+                    val width = page.width * scale
+                    val height = page.height * scale
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    Triple(bitmap, safeIndex, totalPages)
+                } finally {
+                    page.close()
+                }
+            } ?: return@execute
 
-            val imageView = rootView.findViewById<ImageView>(R.id.ivPdfPreviewPage)
-            imageView?.setImageBitmap(bitmap)
-
-            val oldBitmap = currentPreviewBitmap
-            currentPreviewBitmap = bitmap
-            if (oldBitmap != null && oldBitmap !== bitmap && !oldBitmap.isRecycled) {
-                oldBitmap.recycle()
+            val (bitmap, safeIndex, totalPages) = rendered
+            if (renderToken != pageRenderVersion.get()) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                return@execute
             }
-        } finally {
-            page.close()
-        }
 
-        rootView.findViewById<TextView>(R.id.tvPageIndicator)?.text = "Trang ${safeIndex + 1} / $totalPages"
-        rootView.findViewById<Button>(R.id.btnPrevPage)?.apply {
-            isEnabled = safeIndex > 0
-            alpha = if (safeIndex > 0) 1.0f else 0.45f
-        }
-        rootView.findViewById<Button>(R.id.btnNextPage)?.apply {
-            isEnabled = safeIndex < totalPages - 1
-            alpha = if (safeIndex < totalPages - 1) 1.0f else 0.45f
+            activity?.runOnUiThread {
+                if (!isAdded || view == null || renderToken != pageRenderVersion.get()) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    return@runOnUiThread
+                }
+                currentPageIndex = safeIndex
+                val imageView = rootView.findViewById<ImageView>(R.id.ivPdfPreviewPage)
+                imageView?.setImageBitmap(bitmap)
+
+                val oldBitmap = currentPreviewBitmap
+                currentPreviewBitmap = bitmap
+                if (oldBitmap != null && oldBitmap !== bitmap && !oldBitmap.isRecycled) {
+                    oldBitmap.recycle()
+                }
+
+                rootView.findViewById<TextView>(R.id.tvPageIndicator)?.text = "Trang ${safeIndex + 1} / $totalPages"
+                rootView.findViewById<Button>(R.id.btnPrevPage)?.apply {
+                    isEnabled = safeIndex > 0
+                    alpha = if (safeIndex > 0) 1.0f else 0.45f
+                }
+                rootView.findViewById<Button>(R.id.btnNextPage)?.apply {
+                    isEnabled = safeIndex < totalPages - 1
+                    alpha = if (safeIndex < totalPages - 1) 1.0f else 0.45f
+                }
+            }
         }
     }
 
     private fun startPrintJob(rootView: View) {
         if (isPrinting) return
+        val ctx = context ?: return
         val doc = currentDocument ?: return
         val file = currentPdfFile ?: return
 
@@ -370,7 +456,7 @@ class TranscriptPrintFragment : Fragment() {
         btnPrint?.alpha = 0.5f
         btnPrint?.text = "Đang xử lý..."
         progressBar?.progress = 5
-        tvMessage?.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
+        tvMessage?.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
         tvMessage?.text = "Đang khởi tạo lệnh in ${doc.jobCode}..."
 
         TranscriptPrintService.submitPrintJob(
@@ -429,15 +515,17 @@ class TranscriptPrintFragment : Fragment() {
             if (!bmp.isRecycled) bmp.recycle()
         }
         currentPreviewBitmap = null
-        runCatching { pdfRenderer?.close() }
-        pdfRenderer = null
-        runCatching { pdfFileDescriptor?.close() }
-        pdfFileDescriptor = null
+        synchronized(rendererLock) {
+            runCatching { pdfRenderer?.close() }
+            pdfRenderer = null
+            runCatching { pdfFileDescriptor?.close() }
+            pdfFileDescriptor = null
+        }
     }
 
     private fun cleanupPreviewAndFiles() {
         closePdfRenderer()
-        TranscriptPdfGenerator.cleanupJobFile(currentPdfFile)
+        TranscriptPrintService.requestDeleteFile(currentPdfFile)
         currentPdfFile = null
         currentDocument = null
     }

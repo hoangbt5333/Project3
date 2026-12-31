@@ -6,6 +6,7 @@ import com.example.testcamera.data.TranscriptEntry
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Kết quả chuẩn bị bản xem trước PDF.
@@ -21,13 +22,21 @@ sealed class PreparedPrintOutput {
 
 /**
  * Điều phối xây dựng tài liệu, render PDF A4 vào cache nội bộ, và gửi lệnh tới [PrinterProvider].
+ * Đảm bảo không xóa file PDF khi tác vụ in vẫn đang chạy trên luồng nền (tránh race condition với máy in USB).
  */
 object TranscriptPrintService {
 
     private val printExecutor = Executors.newSingleThreadExecutor()
+    private val fileLock = Any()
+    private val inFlightFiles = mutableSetOf<String>()
+    private val deferredDeleteFiles = mutableSetOf<String>()
+    private val jobTokenGenerator = AtomicLong(0L)
 
     @Volatile
     private var activeCancelFlag: AtomicBoolean? = null
+
+    @Volatile
+    private var activeJobToken: Long = 0L
 
     fun preparePreview(
         context: Context,
@@ -37,22 +46,27 @@ object TranscriptPrintService {
         previousFile: File? = null
     ): PreparedPrintOutput {
         val printer = PrinterProvider.getActivePrinter()
-        val document = TranscriptDocumentBuilder.build(
+        val initialDoc = TranscriptDocumentBuilder.build(
             student = student,
             allEntries = allEntries,
             semesterFilter = semesterFilter,
             isVirtualMode = printer.isVirtual
         ) ?: return PreparedPrintOutput.EmptyTranscript
 
-        val pdfFile = TranscriptPdfGenerator.generateTranscriptPdf(context, document)
-        if (previousFile != null && previousFile.absolutePath != pdfFile.absolutePath) {
-            TranscriptPdfGenerator.cleanupJobFile(previousFile)
+        val generated = TranscriptPdfGenerator.generateTranscriptPdf(context, initialDoc)
+        val finalDoc = initialDoc.copy(
+            pages = generated.rowPages,
+            totalPdfPages = generated.pageCount
+        )
+        if (previousFile != null && previousFile.absolutePath != generated.file.absolutePath) {
+            requestDeleteFile(previousFile)
         }
-        return PreparedPrintOutput.Ready(document, pdfFile)
+        return PreparedPrintOutput.Ready(finalDoc, generated.file)
     }
 
     /**
      * Gửi lệnh in bất đồng bộ trên luồng nền đơn để tránh chặn UI và giữ thứ tự FIFO.
+     * Trả về cặp `(jobId, jobToken)` để caller lọc callback cũ nếu người dùng gửi lệnh mới.
      */
     fun submitPrintJob(
         document: TranscriptPrintDocument,
@@ -63,13 +77,17 @@ object TranscriptPrintService {
     ): String {
         cancelActiveJob()
         val cancelFlag = AtomicBoolean(false)
+        val token = jobTokenGenerator.incrementAndGet()
         activeCancelFlag = cancelFlag
+        activeJobToken = token
 
+        // Chụp snapshot máy in ngay tại thời điểm submit để khớp với trạng thái watermark/chế độ.
+        val printer = PrinterProvider.getActivePrinter()
         val clampedCopies = TranscriptDocumentBuilder.clampCopies(copies)
         val job = PrintJob(
             jobId = document.jobCode,
             pdfFilePath = pdfFile.absolutePath,
-            pageCount = document.pages.size,
+            pageCount = document.totalPdfPages.coerceAtLeast(1),
             copies = clampedCopies,
             semesterLabel = document.semesterLabel,
             createdAtMs = document.generatedAtMs,
@@ -77,15 +95,56 @@ object TranscriptPrintService {
         )
 
         printExecutor.execute {
-            val result = PrinterProvider.getActivePrinter().print(
-                job = job,
-                onProgress = onProgress,
-                isCancelled = { cancelFlag.get() }
-            )
-            if (activeCancelFlag === cancelFlag) {
-                activeCancelFlag = null
+            val filePath = pdfFile.absolutePath
+            val deletedBeforeStart = synchronized(fileLock) {
+                if (filePath in deferredDeleteFiles) {
+                    true
+                } else {
+                    inFlightFiles.add(filePath)
+                    false
+                }
             }
-            onComplete(result)
+
+            if (deletedBeforeStart || cancelFlag.get()) {
+                synchronized(fileLock) {
+                    inFlightFiles.remove(filePath)
+                    if (deferredDeleteFiles.remove(filePath)) {
+                        TranscriptPdfGenerator.cleanupJobFile(pdfFile)
+                    }
+                }
+                if (activeJobToken == token) {
+                    activeCancelFlag = null
+                }
+                if (activeJobToken == token) {
+                    onProgress(PrintProgress(job.jobId, PrintPhase.CANCELLED, 0, PrintPhase.CANCELLED.displayName))
+                    onComplete(PrintResult.Cancelled(job.jobId))
+                }
+                return@execute
+            }
+
+            try {
+                val result = printer.print(
+                    job = job,
+                    onProgress = { progress ->
+                        if (activeJobToken == token) {
+                            onProgress(progress)
+                        }
+                    },
+                    isCancelled = { cancelFlag.get() }
+                )
+                if (activeJobToken == token) {
+                    activeCancelFlag = null
+                    onComplete(result)
+                }
+            } finally {
+                val shouldDelete = synchronized(fileLock) {
+                    inFlightFiles.remove(filePath)
+                    deferredDeleteFiles.remove(filePath)
+                }
+                if (shouldDelete) {
+                    TranscriptPdfGenerator.cleanupJobFile(pdfFile)
+                }
+            }
         }
         return job.jobId
     }
@@ -100,17 +159,29 @@ object TranscriptPrintService {
     ) {
         cancelActiveJob()
         val cancelFlag = AtomicBoolean(false)
+        val token = jobTokenGenerator.incrementAndGet()
         activeCancelFlag = cancelFlag
+        activeJobToken = token
 
         val nowMs = System.currentTimeMillis()
         val jobCode = TranscriptDocumentBuilder.generateJobCode(nowMs)
         val printer = PrinterProvider.getActivePrinter()
+        val appContext = context.applicationContext
 
         printExecutor.execute {
+            if (cancelFlag.get()) {
+                if (activeJobToken == token) {
+                    activeCancelFlag = null
+                    onComplete(PrintResult.Cancelled(jobCode))
+                }
+                return@execute
+            }
+
             val tempFile = TranscriptPdfGenerator.generateTestPagePdf(
-                context = context.applicationContext,
+                context = appContext,
                 jobCode = jobCode,
                 printerMode = printer.modeName,
+                isVirtual = printer.isVirtual,
                 nowMs = nowMs
             )
             try {
@@ -125,13 +196,17 @@ object TranscriptPrintService {
                 )
                 val result = printer.print(
                     job = job,
-                    onProgress = onProgress,
+                    onProgress = { progress ->
+                        if (activeJobToken == token) {
+                            onProgress(progress)
+                        }
+                    },
                     isCancelled = { cancelFlag.get() }
                 )
-                if (activeCancelFlag === cancelFlag) {
+                if (activeJobToken == token) {
                     activeCancelFlag = null
+                    onComplete(result)
                 }
-                onComplete(result)
             } finally {
                 TranscriptPdfGenerator.cleanupJobFile(tempFile)
             }
@@ -142,8 +217,32 @@ object TranscriptPrintService {
         activeCancelFlag?.set(true)
     }
 
+    /**
+     * Xóa an toàn một file PDF: nếu đang được tác vụ in đọc trên luồng nền, đánh dấu hoãn xóa
+     * cho tới khối `finally` của tác vụ đó.
+     */
+    fun requestDeleteFile(file: File?) {
+        if (file == null) return
+        val path = file.absolutePath
+        val deleteNow = synchronized(fileLock) {
+            if (path in inFlightFiles) {
+                deferredDeleteFiles.add(path)
+                false
+            } else {
+                deferredDeleteFiles.remove(path)
+                true
+            }
+        }
+        if (deleteNow) {
+            TranscriptPdfGenerator.cleanupJobFile(file)
+        }
+    }
+
     fun cleanupAllTempFiles(context: Context) {
         cancelActiveJob()
-        TranscriptPdfGenerator.cleanupAllJobFiles(context)
+        val files = TranscriptPdfGenerator.listJobFiles(context)
+        files.forEach { file ->
+            requestDeleteFile(file)
+        }
     }
 }
